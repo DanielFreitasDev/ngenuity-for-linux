@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems must be reported privately instead: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Lights tab
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `ngenuity-for-linux --version`.
+      placeholder: ngenuity-for-linux 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - .deb package
+        - .rpm package
+        - Arch Linux package
+        - pipx / uv
+        - Single file (.pyz)
+        - Container
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution, desktop and browser
+      placeholder: Ubuntu 26.04, KDE Plasma (Wayland), Firefox 162
+    validations:
+      required: true
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard USB ID and layout
+      description: Output of `lsusb | grep -iE '03f0|0951'`, and the layout (US, UK, ABNT2, JIS...).
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Start the program with `ngenuity-for-linux --debug` and paste what it prints.
+      render: text

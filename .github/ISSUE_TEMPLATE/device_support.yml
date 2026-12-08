@@ -1,0 +1,26 @@
+name: Device support
+description: Ask for (or help with) support for another HyperX device.
+labels: [device support]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: HyperX Alloy Origins Core
+    validations:
+      required: true
+  - type: textarea
+    id: lsusb
+    attributes:
+      label: USB description
+      description: Output of `lsusb -v -d VENDOR:PRODUCT` (the IDs are shown by `lsusb`).
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can capture what NGENUITY sends to the device (docs/USB_CAPTURE.md)
+        - label: I can test development versions with the device
