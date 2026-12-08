@@ -2265,12 +2265,17 @@ svg {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 18px 26px 26px;
+  /* The right padding keeps the content clear of the close button while it scrolls. */
+  padding: 18px 60px 26px 26px;
 }
-.window-close {
+.window > .window-close {
   position: absolute;
   right: 12px;
   top: 12px;
+  z-index: 2;
+  /* Its own background, so the content scrolling under it stays readable. */
+  background: var(--menu-bg);
+  border-radius: 50%;
 }
 .window-title {
   font: 700 24px/1.2 var(--font-brand);
@@ -2319,8 +2324,14 @@ svg {
   gap: 6px;
 }
 .about-logo {
-  font: 500 26px/1 var(--font-brand);
-  letter-spacing: 0.24em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 22px/1.2 var(--font-brand);
+  letter-spacing: 0.02em;
+}
+.about-logo img {
+  flex: none;
 }
 
 /* presets dialog (like "NGENUITY PROFILES") */
