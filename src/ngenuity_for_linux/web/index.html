@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      name="description"
+      content="NGENUITY for Linux: lighting, key remapping and macros for the HyperX Alloy Origins keyboard."
+    />
+    <title>NGENUITY for Linux</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <script src="theme-boot.js"></script>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <!-- The texts below are replaced in the interface language as soon as it loads. -->
+    <a class="skip-link" href="#main" id="skip-link">Skip to content</a>
+    <div class="wallpaper" id="wallpaper" aria-hidden="true">
+      <div class="wallpaper-img"></div>
+      <div class="wallpaper-dim"></div>
+    </div>
+    <div class="watermark" id="watermark" aria-hidden="true"></div>
+    <div class="shell">
+      <aside class="sidebar" id="sidebar" aria-label="Navigation"></aside>
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>
+    <input type="file" id="file-import" accept="application/json" hidden />
+  </body>
+</html>

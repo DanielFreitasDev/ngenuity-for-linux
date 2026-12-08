@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=NGENUITY for Linux
+GenericName=Keyboard Lighting and Macros
+GenericName[pt_BR]=Iluminação e macros do teclado
+GenericName[es]=Iluminación y macros del teclado
+Comment=Lighting effects, key remapping and macros for the HyperX Alloy Origins keyboard
+Comment[pt_BR]=Efeitos de iluminação, remapeamento de teclas e macros para o teclado HyperX Alloy Origins
+Comment[es]=Efectos de iluminación, reasignación de teclas y macros para el teclado HyperX Alloy Origins
+Exec=ngenuity-for-linux
+Icon=io.github.danielfreitasdev.NgenuityForLinux
+Terminal=false
+StartupNotify=false
+Categories=Settings;HardwareSettings;
+Keywords=HyperX;NGENUITY;Alloy;Origins;RGB;Keyboard;Lighting;Macro;Remap;

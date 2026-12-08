@@ -1,0 +1,7 @@
+# NGENUITY for Linux: HyperX Alloy Origins keyboard (HP 03f0:0591 and Kingston 0951:16e5).
+# Gives the user logged in to the graphical session read/write access to the
+# keyboard's HID and USB nodes, so the program does not need root.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="0591", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="0591", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0951", ATTRS{idProduct}=="16e5", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0951", ATTRS{idProduct}=="16e5", TAG+="uaccess"
