@@ -49,6 +49,7 @@
   },
   "effects": {
     "blaze": "Blaze",
+    "blocks": "Falling Blocks",
     "breathing": "Breathing",
     "confetti": "Confetti",
     "cycle": "Color cycle",

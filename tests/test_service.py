@@ -85,6 +85,16 @@ class RobustnessTest(unittest.TestCase):
         self.assertLess(device.lighting["fps"], 20)
         self.assertLessEqual(len(device.lighting["frames"]), 110)
 
+    def test_falling_blocks_are_saved_at_one_frame_per_step(self):
+        device = RecordingDevice()
+        self.service.device = device
+        preset = self.service.save_preset({"name": "Blocks", "effects": [default_config("blocks")]})
+        self.service.job = {"state": "running", "slot": 2, "preset": preset["name"], "progress": 0.0}
+        self.service._sync_job(2, preset)
+        self.assertEqual(self.service.job["state"], "done")
+        self.assertEqual(device.lighting["fps"], 10)  # 100 ms steps
+        self.assertEqual(len(device.lighting["frames"]), 96)
+
     def test_a_bad_option_changes_nothing(self):
         self.assertTrue(self.service.settings["game_link_enabled"])
         with self.assertRaises(ServiceError):

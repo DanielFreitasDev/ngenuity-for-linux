@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .base import EffectItem, LightingItem
+from .blocks import FallingBlocksImpl
 from .colors import (
     COLOR_GRADIENT,
     COLOR_SOLID,
@@ -77,6 +78,14 @@ def _wave_color() -> ColorItem:
 def _stacking_color() -> ColorItem:
     """KeyboardStackingEffect(keys): 5 colors, angle 180, positions ``0.5/n + i/n``."""
     colors = [(255, 0, 0), (255, 0, 255), (0, 255, 0), (255, 255, 0), (0, 0, 255)]
+    n = len(colors)
+    stops = [ColorStop(c, 0.5 / n + i / n) for i, c in enumerate(colors)]
+    return ColorItem(stops, COLOR_GRADIENT, 180.0)
+
+
+def _blocks_color() -> ColorItem:
+    """Falling Blocks (our own effect): the pieces take these colors in turn."""
+    colors = [(255, 40, 40), (255, 150, 0), (255, 230, 0), (40, 220, 60), (0, 150, 255), (190, 60, 255)]
     n = len(colors)
     stops = [ColorStop(c, 0.5 / n + i / n) for i, c in enumerate(colors)]
     return ColorItem(stops, COLOR_GRADIENT, 180.0)
@@ -278,6 +287,20 @@ _DEFS: list[EffectDef] = [
         allowed_types=(COLOR_GRADIENT,),
         extras=[_direction_param("right")],
         notes="Only 'right' (from the right) and 'any other' (from the left) change the result.",
+    ),
+    EffectDef(
+        "blocks",
+        "Falling Blocks",
+        "looped",
+        FallingBlocksImpl,
+        100,
+        50,
+        250,
+        make_color=_blocks_color,
+        color_kind="colorlist",
+        color_label="Block colors",
+        allowed_types=(COLOR_GRADIENT,),
+        notes="An effect of NGENUITY for Linux, not of NGENUITY. Speed: time of one step, in ms.",
     ),
     EffectDef(
         "playback",

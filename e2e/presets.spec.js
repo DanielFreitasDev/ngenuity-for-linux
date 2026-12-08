@@ -36,3 +36,16 @@ test("a new preset from the Lights tab opens the editor", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Effect library" })).toBeVisible();
 });
+
+test("Falling Blocks can be added from the effect library", async ({ page }) => {
+  await open(page, "device/lights");
+  await page.getByRole("button", { name: "New preset" }).click();
+  const dialog = page.getByRole("dialog", { name: "New preset" });
+  await dialog.getByRole("textbox").fill(`E2E blocks ${Date.now()}`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Effect library" })).toBeVisible();
+  await page.locator(".item-grid").getByText("Falling Blocks", { exact: true }).click();
+  await page.getByRole("button", { name: "Add effect" }).last().click();
+  const layers = page.getByRole("list", { name: "Effect layers (the first one is on top)" });
+  await expect(layers.getByText("Falling Blocks", { exact: true })).toBeVisible();
+});

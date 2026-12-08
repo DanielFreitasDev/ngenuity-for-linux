@@ -19,6 +19,7 @@ from .base import (
     EffectImpl,
     TriggerEffectImpl,
 )
+from .blocks import FallingBlocksImpl
 from .catalog import DEFS, create_impl, normalize_config, normalize_grid
 from .colors import COLOR_SOLID, ColorItem, Rgb, f32
 from .compose import composite
@@ -45,11 +46,15 @@ class EffectEngine:
         self.rng = rng if rng is not None else random.Random()
         seen: set[tuple[int, int]] = set()
         self.layout: list[tuple[int, int]] = []
+        # Where each key physically is (Falling Blocks follows it), when the layout says so.
+        self._geometry: dict[tuple[int, int], dict] = {}
         for key in keys:
             xy = (int(key["column"]), int(key["row"]))  # LightingItem.X = Column, Y = Row
             if xy not in seen:
                 seen.add(xy)
                 self.layout.append(xy)
+                if all(name in key for name in ("x", "w", "h")):
+                    self._geometry[xy] = {"x": key["x"], "w": key["w"], "h": key["h"]}
         self._configs: list[dict] = []
         self._templates: dict[str, EffectImpl] = {}
         self._active: list[EffectImpl] = []  # triggered clones first, then the layers
@@ -75,10 +80,7 @@ class EffectEngine:
             if old is not None and previous.get(cfg["id"]) == cfg:
                 templates[cfg["id"]] = old
                 continue
-            impl = create_impl(cfg, self.layout, self.rng)
-            if isinstance(impl, MatrixImpl) and cfg["id"] in self._grids:
-                impl.set_grid(self._grids[cfg["id"]])
-            templates[cfg["id"]] = impl
+            templates[cfg["id"]] = self._create_impl(cfg)
         current = {c["id"]: c for c in normalized}
         # Already triggered clones only continue if the source effect did not change.
         kept_clones = [
@@ -93,6 +95,14 @@ class EffectEngine:
         self._templates = templates
         self._active = kept_clones + [templates[c["id"]] for c in normalized if c["enabled"]]
         self._last_frame = None
+
+    def _create_impl(self, cfg: dict) -> EffectImpl:
+        impl = create_impl(cfg, self.layout, self.rng)
+        if isinstance(impl, MatrixImpl) and cfg["id"] in self._grids:
+            impl.set_grid(self._grids[cfg["id"]])
+        if isinstance(impl, FallingBlocksImpl) and len(self._geometry) == len(self.layout):
+            impl.set_geometry(self._geometry)
+        return impl
 
     def set_matrix_frame(self, effect_id: str, grid: list[list[tuple]]) -> None:
         """Hand the ``grid[row][column]`` grid to the "matrix" effect ``effect_id``."""
@@ -183,20 +193,19 @@ class EffectEngine:
         discards ``TriggerEffectImplBase`` except the "reactive" ones, which do not exist here).
         With no effect at all, it returns a single black frame (lines 3032-3047).
 
-        An effect that must be stored whole (``whole_cycle_ms``, e.g. Stacking) lowers the frame rate
-        until it fits in ``max_frames``; ``sync_fps`` tells the rate used.
+        An effect that moves in steps of its own asks for one frame per step (``preferred_sync_fps``),
+        and an effect that must be stored whole (``whole_cycle_ms``, e.g. Stacking) lowers the frame
+        rate until it fits in ``max_frames``; ``sync_fps`` tells the rate used.
         """
         impls: list[EffectImpl] = []
         for cfg in self._configs:
             if not cfg["enabled"]:
                 continue
-            impl = create_impl(cfg, self.layout, self.rng)
+            impl = self._create_impl(cfg)
             if isinstance(impl, TriggerEffectImpl):
                 continue
-            if isinstance(impl, MatrixImpl) and cfg["id"] in self._grids:
-                impl.set_grid(self._grids[cfg["id"]])
             impls.append(impl)
-        self.sync_fps = fps
+        self.sync_fps = min([fps, *(rate for impl in impls if (rate := impl.preferred_sync_fps()) is not None)])
         if not impls:
             self.total_sync_time = 50
             return [{xy: (0, 0, 0) for xy in self.layout}]

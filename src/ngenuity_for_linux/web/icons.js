@@ -45,6 +45,9 @@ const OWN = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5h.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  // Falling Blocks is an effect of NGENUITY for Linux: NGENUITY has no icon for it.
+  blocks:
+    '<rect x="3" y="15" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="15" width="5.5" height="5.5" rx="1"/><rect x="15.5" y="15" width="5.5" height="5.5" rx="1"/><rect x="15.5" y="8.75" width="5.5" height="5.5" rx="1"/><rect x="6" y="2.5" width="5.5" height="5.5" rx="1"/><path d="M8.75 10v2"/>',
   keyUp: '<path d="M12 18V6M7 11l5-5 5 5"/>',
   keyDown: '<path d="M12 6v12M7 13l5 5 5-5"/>',
   keyLeft: '<path d="M18 12H6M11 7l-5 5 5 5"/>',
@@ -284,9 +287,8 @@ export function icon(name, extra = "") {
 }
 
 export function effectIcon(type, extra = "") {
-  return (
-    (EFFECT_FILES[type] && fromFile(EFFECT_FILES[type], extra)) || own(type === "matrix" ? "screen" : "wave", extra)
-  );
+  const fallback = OWN[type] ? type : type === "matrix" ? "screen" : "wave";
+  return (EFFECT_FILES[type] && fromFile(EFFECT_FILES[type], extra)) || own(fallback, extra);
 }
 
 export function brandLogo(theme) {

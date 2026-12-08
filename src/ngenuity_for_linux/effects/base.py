@@ -168,6 +168,14 @@ class EffectImpl:
         """
         return None
 
+    def preferred_sync_fps(self) -> int | None:
+        """Frame rate at which the keyboard frames follow the effect's own steps, or None.
+
+        An effect that moves in steps of its own (Falling Blocks) asks for one frame per step, so
+        that every step lasts the same on the keyboard.
+        """
+        return None
+
     # -- clock ----------------------------------------------------------------------
 
     def run_effect(self, now: float) -> bool:

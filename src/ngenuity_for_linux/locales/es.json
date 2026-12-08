@@ -49,6 +49,7 @@
   },
   "effects": {
     "blaze": "Llamarada",
+    "blocks": "Bloques que caen",
     "breathing": "Respiración",
     "confetti": "Confeti",
     "cycle": "Ciclo de color",

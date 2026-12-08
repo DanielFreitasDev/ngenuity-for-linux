@@ -61,6 +61,7 @@ const EFFECT_TYPES = new Set([
   "sun",
   "hourglass",
   "stacking",
+  "blocks",
   "playback",
   "fade",
   "explosion",

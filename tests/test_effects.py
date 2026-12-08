@@ -41,6 +41,7 @@ EXPECTED_TYPES = {
     "sun",
     "hourglass",
     "stacking",
+    "blocks",
     "playback",
     "fade",
     "explosion",
@@ -78,7 +79,7 @@ def lit(frame: dict) -> int:
 
 
 class CatalogTests(unittest.TestCase):
-    def test_catalog_has_every_ported_effect(self):
+    def test_catalog_has_every_effect(self):
         self.assertEqual({e["type"] for e in EFFECT_CATALOG}, EXPECTED_TYPES)
         self.assertEqual(len(EFFECT_CATALOG), len(EXPECTED_TYPES))
 
