@@ -297,7 +297,9 @@ def _import_legacy(installer: Path, target: Path) -> int:
     with open(installer, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         start, size = _find_setup_zip(data)
         with zipfile.ZipFile(io.BufferedReader(_Window(data, start, size))) as bundle:
-            msix_name = next(n for n in bundle.namelist() if n.endswith("_x64.msix"))
+            msix_name = next((n for n in bundle.namelist() if n.endswith("_x64.msix")), None)
+            if msix_name is None:
+                raise ValueError("the NGENUITY package (.msix) is missing from the installer")
             with bundle.open(msix_name) as msix_file, zipfile.ZipFile(msix_file) as msix:
                 for member in msix.infolist():
                     name = member.filename.replace("%20", " ")
@@ -389,8 +391,11 @@ def import_assets(installer: Path, target: Path | None = None) -> int:
     """Imports from a 2.39 or 3.x installer (the format is detected from the content)."""
     target = target or assets_dir()
     target.mkdir(parents=True, exist_ok=True)
-    if zipfile.is_zipfile(installer):
-        with zipfile.ZipFile(installer) as bundle:
-            if "lib/app/NGENUITY.dll" in bundle.namelist():
-                return _import_ngenuity3(bundle, target)
-    return _import_legacy(installer, target)
+    try:
+        if zipfile.is_zipfile(installer):
+            with zipfile.ZipFile(installer) as bundle:
+                if "lib/app/NGENUITY.dll" in bundle.namelist():
+                    return _import_ngenuity3(bundle, target)
+        return _import_legacy(installer, target)
+    except (struct.error, IndexError, zipfile.BadZipFile) as exc:  # truncated or foreign file
+        raise ValueError(f"not an NGENUITY installer ({exc})") from exc

@@ -19,6 +19,7 @@ import sys
 import threading
 import urllib.request
 import webbrowser
+import zipfile
 from importlib.resources import files
 from pathlib import Path
 
@@ -237,7 +238,11 @@ def import_assets(args: argparse.Namespace) -> int:
             log.error("file not found: %s", installer)
             return 1
     for installer in args.installers:
-        count = run_import(installer)
+        try:
+            count = run_import(installer)
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            log.error("could not import %s: %s", installer, exc)
+            return 1
         print(f"{installer.name}: {count} files copied to {assets_dir()}")
     print(f"Restart {APP_NAME} (or reload the page) to use them.")
     return 0

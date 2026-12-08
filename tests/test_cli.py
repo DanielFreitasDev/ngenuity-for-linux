@@ -94,6 +94,21 @@ class ImportAssetsTest(unittest.TestCase):
             cli.main(["import-assets", "/nonexistent/HyperX_NGENUITY_Installer.exe"])
         self.assertEqual(stopped.exception.code, 1)
 
+    def test_a_file_that_is_not_an_installer_is_a_clear_error(self):
+        for content in (b"", b"MZ", b"MZ" + bytes(4096), b"PK\x03\x04 truncated zip"):
+            with self.subTest(content=content[:8]), tempfile.TemporaryDirectory() as folder:
+                other = Path(folder) / "notes.exe"
+                other.write_bytes(content)
+                with (
+                    mock.patch.dict(os.environ, {"XDG_DATA_HOME": folder}),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertLogs("ngenuity_for_linux", "ERROR") as logs,
+                    self.assertRaises(SystemExit) as stopped,
+                ):
+                    cli.main(["import-assets", str(other)])
+                self.assertEqual(stopped.exception.code, 1)
+                self.assertIn("could not import", logs.output[0])
+
 
 if __name__ == "__main__":
     unittest.main()
