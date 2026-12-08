@@ -107,7 +107,8 @@ its protocol:
 ## Releasing (maintainers)
 
 1. Update the version in `src/ngenuity_for_linux/__init__.py`, the `<releases>` of the AppStream
-   file in `src/ngenuity_for_linux/data/`, the download links of both READMEs and `CHANGELOG.md`.
+   file in `src/ngenuity_for_linux/data/`, the download links of both READMEs and of the two project
+   pages in `site/` (and their `softwareVersion`), and `CHANGELOG.md`.
 2. Commit, then tag and push: `git tag -a v1.2.3 -m "v1.2.3" && git push origin v1.2.3`.
 3. The release workflow builds the packages, the single-file app, the wheel and the container image,
    attests their provenance and publishes the GitHub release with the changelog section.

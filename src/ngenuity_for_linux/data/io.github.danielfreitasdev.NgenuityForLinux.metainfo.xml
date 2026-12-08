@@ -76,6 +76,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.0.1" date="2026-12-08">
+      <description>
+        <p>Saving the Stacking effect to a keyboard profile now stores the whole effect, all five blocks stacking and unstacking, instead of only the first red block.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-08">
       <description>
         <p>First public release.</p>

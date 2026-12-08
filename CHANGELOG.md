@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+
+### Fixed
+
+- Saving the Stacking effect to a keyboard profile stored only its first, red block. The profile
+  now holds a whole round, the five blocks stacking and unstacking with their on-screen timing; to
+  fit the keyboard's 110 frames, it is saved at a lower frame rate (12 frames per second at the
+  default speed).
+
 ## [1.0.0] - 2026-12-08
 
 First public release.
@@ -30,5 +39,6 @@ First public release.
 - Packages for Debian/Ubuntu, Fedora/openSUSE and Arch Linux, a single-file `.pyz`, a wheel and a
   container image.
 
-[Unreleased]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/tag/v1.0.0
