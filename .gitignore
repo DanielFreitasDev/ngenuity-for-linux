@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+build/
+dist/
+
+# Node (development tooling only)
+node_modules/
+
+# Browser tests
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Personal agent settings
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Never commit HyperX/HP files: users import them on their own machine
+*.exe
+*.msix

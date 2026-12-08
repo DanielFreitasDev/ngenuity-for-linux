@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build/
+.venv/
+playwright-report/
+test-results/
+src/ngenuity_for_linux/layouts/
+package-lock.json

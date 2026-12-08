@@ -1,0 +1,94 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ngenuity-for-linux"
+dynamic = ["version"]
+description = "NGENUITY for Linux: an unofficial, open-source HyperX NGENUITY alternative for the HyperX Alloy Origins keyboard (RGB lighting effects, key remapping, macros and onboard profiles)."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Daniel Freitas" }]
+keywords = [
+  "hyperx",
+  "ngenuity",
+  "ngenuity-linux",
+  "alloy-origins",
+  "linux",
+  "rgb",
+  "keyboard",
+  "macros",
+  "key-remapping",
+  "hidraw",
+  "udev",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Web Environment",
+  "Intended Audience :: End Users/Desktop",
+  "Natural Language :: English",
+  "Natural Language :: Portuguese (Brazilian)",
+  "Natural Language :: Spanish",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: JavaScript",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Games/Entertainment",
+  "Topic :: System :: Hardware :: Hardware Drivers",
+]
+# Runtime dependencies: none. The app uses only the Python standard library.
+dependencies = []
+
+[project.urls]
+Homepage = "https://danielfreitasdev.github.io/ngenuity-for-linux/"
+Source = "https://github.com/DanielFreitasDev/ngenuity-for-linux"
+Issues = "https://github.com/DanielFreitasDev/ngenuity-for-linux/issues"
+Changelog = "https://github.com/DanielFreitasDev/ngenuity-for-linux/blob/main/CHANGELOG.md"
+
+[project.scripts]
+ngenuity-for-linux = "ngenuity_for_linux.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "ngenuity_for_linux.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ngenuity_for_linux = ["layouts/*.json", "locales/*.json", "web/*", "data/*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # import sorting
+  "UP",  # pyupgrade
+  "B",   # flake8-bugbear
+  "SIM", # flake8-simplify
+  "BLE", # blind except
+  "RUF", # ruff-specific rules
+]
+ignore = [
+  "E741",   # short names such as `l` mirror the HLS formulas they implement
+  "SIM108", # ternaries are not always clearer than an if/else
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
