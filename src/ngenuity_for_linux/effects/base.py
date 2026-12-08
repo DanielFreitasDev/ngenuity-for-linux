@@ -159,6 +159,15 @@ class EffectImpl:
     def clone(self) -> EffectImpl:
         raise NotImplementedError
 
+    def whole_cycle_ms(self) -> float | None:
+        """Duration (ms) of an animation that the keyboard must store whole, or None.
+
+        Most effects repeat every ``speed`` ms, and one cycle is enough to loop them. An effect
+        whose full sequence spans several cycles returns its length, so that the frames written
+        to the keyboard cover all of it (at a lower frame rate if needed).
+        """
+        return None
+
     # -- clock ----------------------------------------------------------------------
 
     def run_effect(self, now: float) -> bool:

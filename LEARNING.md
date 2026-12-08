@@ -4,6 +4,7 @@ Read the entries related to the task. Details are in `docs/learning/`.
 
 ## Bugs and fixes
 
+- [Stacking saved to a profile showed only its red block](docs/learning/bug-stacking-saved-only-red.md) — multi-period effects need `whole_cycle_ms` and a lower frame rate.
 - [The mobile sidebar was under its own scrim](docs/learning/bug-mobile-drawer-under-scrim.md) — overlays must share the component's stacking context.
 
 ## Environment, dependency and library gotchas

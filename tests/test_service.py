@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ngenuity_for_linux.effects import default_config
 from ngenuity_for_linux.service import Service, ServiceError
 from ngenuity_for_linux.storage import Storage
 
@@ -38,6 +39,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class RecordingDevice:
+    """Stands in for the keyboard: keeps what a save would write to it."""
+
+    def __init__(self):
+        self.lighting = None
+
+    def write_macros(self, slot, macros):
+        pass
+
+    def write_key_matrix(self, slot, assignments):
+        pass
+
+    def write_lighting(self, slot, frames, trigger, fps=20, progress=None):
+        self.lighting = {"slot": slot, "frames": frames, "fps": fps}
+
+    def write_profile(self, slot, settings):
+        pass
+
+
 class RobustnessTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -54,6 +74,16 @@ class RobustnessTest(unittest.TestCase):
             self.service._sync_job(2, preset)
         self.assertEqual(self.service.job["state"], "error")
         self.assertFalse(self.service._job_running())
+
+    def test_saving_writes_the_frame_rate_the_frames_were_made_for(self):
+        device = RecordingDevice()
+        self.service.device = device
+        preset = self.service.save_preset({"name": "Stack", "effects": [default_config("stacking")]})
+        self.service.job = {"state": "running", "slot": 1, "preset": preset["name"], "progress": 0.0}
+        self.service._sync_job(1, preset)
+        self.assertEqual(self.service.job["state"], "done")
+        self.assertLess(device.lighting["fps"], 20)
+        self.assertLessEqual(len(device.lighting["frames"]), 110)
 
     def test_a_bad_option_changes_nothing(self):
         self.assertTrue(self.service.settings["game_link_enabled"])

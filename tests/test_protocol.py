@@ -165,6 +165,17 @@ class DeviceSequenceTest(unittest.TestCase):
         self.assertEqual(after_frames[5][1], 0xF0)
         self.assertEqual(progress[-1], 1.0)
 
+    def test_frame_interval_fits_its_byte(self):
+        self.assertEqual(p.frame_interval_ms(20), 34)
+        self.assertEqual(p.frame_interval_ms(12), 67)
+        self.assertEqual(p.frame_interval_ms(3), 255)  # 317 would wrap around to 61
+
+    def test_write_lighting_sends_the_frame_interval_of_its_rate(self):
+        self.device.write_lighting(1, [[(0, 0, 0)] * p.LED_SLOTS] * 2, None, fps=12)
+        timing = next(pkt for pkt in self.channel.sent if pkt[0] == 8)
+        self.assertEqual(timing[59], 67)  # 1000/12 - 16
+        self.assertEqual(timing[61], 2)
+
     def test_write_macros_sequence(self):
         macros = [model.validate_macro({"name": "x", "events": [{"kind": "key", "key": 4, "down": True}]})]
         self.device.write_macros(1, macros)

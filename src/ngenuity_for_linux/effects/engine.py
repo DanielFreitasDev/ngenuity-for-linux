@@ -9,6 +9,7 @@ e.g. Implosion, which advances one step per call) and composites the last step.
 
 from __future__ import annotations
 
+import math
 import random
 
 from .base import (
@@ -56,6 +57,7 @@ class EffectEngine:
         self._last_tick: float | None = None
         self._last_frame: Frame | None = None
         self.total_sync_time = 0
+        self.sync_fps = 0  # frame rate of the last generate_sync_frames: the keyboard must play them at it
 
     # -- configuration ---------------------------------------------------------------
 
@@ -180,6 +182,9 @@ class EffectEngine:
         Only visible effects that are NOT triggered by a key take part (lines 2965-2972: C#
         discards ``TriggerEffectImplBase`` except the "reactive" ones, which do not exist here).
         With no effect at all, it returns a single black frame (lines 3032-3047).
+
+        An effect that must be stored whole (``whole_cycle_ms``, e.g. Stacking) lowers the frame rate
+        until it fits in ``max_frames``; ``sync_fps`` tells the rate used.
         """
         impls: list[EffectImpl] = []
         for cfg in self._configs:
@@ -191,10 +196,18 @@ class EffectEngine:
             if isinstance(impl, MatrixImpl) and cfg["id"] in self._grids:
                 impl.set_grid(self._grids[cfg["id"]])
             impls.append(impl)
+        self.sync_fps = fps
         if not impls:
             self.total_sync_time = 50
             return [{xy: (0, 0, 0) for xy in self.layout}]
-        frames, self.total_sync_time = run_sync(impls, fps, max_frames, lambda effects: composite(effects, self.layout))
+        whole = [ms for impl in impls if (ms := impl.whole_cycle_ms()) is not None]
+        if whole:
+            longest = max(whole)
+            while self.sync_fps > 1 and math.ceil(longest * self.sync_fps / 1000) > max_frames:
+                self.sync_fps -= 1
+        frames, self.total_sync_time = run_sync(
+            impls, self.sync_fps, max_frames, lambda effects: composite(effects, self.layout)
+        )
         return frames
 
     def onboard_trigger(self) -> dict | None:

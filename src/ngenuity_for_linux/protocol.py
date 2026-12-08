@@ -186,8 +186,11 @@ def sync_trigger_packet(trigger: dict | None) -> bytes:
 
 
 def frame_interval_ms(fps: int = SYNC_FPS) -> int:
-    """KeyboardAlloyOrigins.FlushSyncFramesToDevice: 1000/fps - 16, never negative."""
-    return max(0, 1000 // fps - 16)
+    """KeyboardAlloyOrigins.FlushSyncFramesToDevice: 1000/fps - 16, never negative.
+
+    It travels in one byte, so it stops at 255 ms (below 4 frames per second) instead of wrapping.
+    """
+    return min(255, max(0, 1000 // fps - 16))
 
 
 # ---------------------------------------------------------------- profiles

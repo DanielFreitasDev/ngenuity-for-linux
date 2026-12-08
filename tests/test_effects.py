@@ -20,7 +20,10 @@ from ngenuity_for_linux.effects import (
     default_config,
     normalize_config,
 )
+from ngenuity_for_linux.effects.catalog import create_impl
 from ngenuity_for_linux.effects.colors import blend, f32, with_alpha
+from ngenuity_for_linux.effects.compose import composite
+from ngenuity_for_linux.effects.engine import TICK_MS
 
 LAYOUT_PATH = Path(__file__).resolve().parent.parent / "src" / "ngenuity_for_linux" / "layouts" / "layout106.json"
 KEYS = json.loads(LAYOUT_PATH.read_text())
@@ -497,6 +500,41 @@ class SyncTests(unittest.TestCase):
         eng = make_engine()
         eng.set_effects([default_config("twilight")])  # 8 cycles x 20 = 160 > 110
         self.assertEqual(len(eng.generate_sync_frames(20, 110)), 110)
+
+    def test_stacking_records_a_whole_round_of_blocks(self):
+        # Regression: only the first block, red, reached the keyboard.
+        eng = make_engine()
+        eng.set_effects([default_config("stacking")])
+        frames = eng.generate_sync_frames(20, 110)
+        self.assertLessEqual(len(frames), 110)
+        self.assertLess(eng.sync_fps, 20)  # a whole round does not fit in 110 frames at 20 per second
+        lit = [{color for color in frame.values() if color != BLACK} for frame in frames]
+        self.assertEqual(lit[0], set())  # the round starts on a dark keyboard,
+        fullest = max(lit, key=len)
+        self.assertEqual(fullest, {(255, 0, 0), (255, 0, 255), (0, 255, 0), (255, 255, 0), (0, 0, 255)})  # stacks all,
+        self.assertLessEqual(len(lit[-1]), 1)  # and unstacks them before the keyboard loops
+
+    def test_stacking_on_the_keyboard_follows_the_screen(self):
+        # Every block takes its own time; the saved frames are the live animation at each frame's instant.
+        cfg = default_config("stacking")
+        eng = make_engine()
+        eng.set_effects([cfg])
+        frames = eng.generate_sync_frames(20, 110)
+        live = create_impl(normalize_config(cfg), eng.layout, random.Random(1))
+        live.reset(0.0)
+        t = 0.0
+        live.run_effect(t)
+        for k, frame in enumerate(frames):
+            while t + TICK_MS <= k * 1000 / eng.sync_fps:
+                t += TICK_MS
+                live.run_effect(t)
+            self.assertEqual(frame, composite([live], eng.layout), f"frame {k}")
+
+    def test_other_effects_keep_twenty_frames_per_second(self):
+        eng = make_engine()
+        eng.set_effects([default_config("wave")])
+        eng.generate_sync_frames(20, 110)
+        self.assertEqual(eng.sync_fps, 20)
 
     def test_triggered_effects_do_not_enter_the_frames(self):
         eng = make_engine()

@@ -428,7 +428,7 @@ class Service:
                 if macros:
                     device.write_macros(slot, macros)
                 device.write_key_matrix(slot, model.key_matrix(preset, self.keys, macros))
-                device.write_lighting(slot, frames, trigger, progress=self._job_progress)
+                device.write_lighting(slot, frames, trigger, fps=engine.sync_fps, progress=self._job_progress)
                 settings = model.profile_settings(preset, slot, brightness)
                 device.write_profile("current", settings)
                 device.write_profile(slot, settings)

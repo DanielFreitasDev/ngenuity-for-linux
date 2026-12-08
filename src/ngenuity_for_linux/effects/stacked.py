@@ -9,9 +9,10 @@ Sources (NGenuity2.Effects.Keyboard/ and NGenuity2.Effects.Matrix/):
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
-from .base import EffectImpl, EffectItem, LightingItem
+from .base import MIN_INTERVAL, EffectImpl, EffectItem, LightingItem
 from .colors import COLOR_TWO_SOLID, f32, random_color
 
 CENTER_X = 7  # KeyboardHourglassEffectImpl.CENTER_X: central column of the drawing
@@ -228,6 +229,38 @@ class StackingImpl(EffectImpl):
         self._inited = False
         self._current_index = 0
         self._reverse = False
+        self._round_ms: float | None = None
+        self._clock_ms: float | None = None  # live time reached while making keyboard frames
+
+    def reset(self, now: float | None = None) -> None:
+        super().reset(now)
+        self._clock_ms = None
+
+    def whole_cycle_ms(self) -> float:
+        """One round, measured on the live animation: the blocks stack, then unstack.
+
+        Each block takes its own time (the closer its place, the shorter its slide), so the
+        round is not a whole number of ``speed`` periods.
+        """
+        if self._round_ms is None:
+            probe = StackingImpl(self.item, self.rng)
+            probe.reset(0.0)
+            t = 0.0
+            probe._live_step(t)
+            # A slide never takes longer than one period, so this bounds the search.
+            limit = 2 * _STACK_COUNT * (self.item.speed + MIN_INTERVAL)
+            while probe._color_cycle_count == 0 and t < limit:
+                t += MIN_INTERVAL
+                probe._live_step(t)
+            self._round_ms = t
+        return self._round_ms
+
+    def calculate_max_frames_in_cycle(self) -> None:
+        if self.sync_mode and self.frames_per_second > 0:
+            # On the keyboard one cycle is a whole round, the part that loops seamlessly.
+            self.frames_per_cycle = max(1, math.ceil(self.whole_cycle_ms() * self.frames_per_second / 1000))
+        else:
+            super().calculate_max_frames_in_cycle()
 
     def _setup_stacking_items(self, lightings: list[LightingItem]) -> None:
         # Each key goes to a block (0..4) according to its column (SetupStackingItems).
@@ -263,8 +296,37 @@ class StackingImpl(EffectImpl):
                     self.result.append(li)
 
     def run_effect(self, now: float) -> bool:
+        if self.sync_mode:
+            return self._run_keyboard_frame()
         if not super().run_effect(now):
             return False
+        return self._advance(now)
+
+    def _run_keyboard_frame(self) -> bool:
+        """A frame for the keyboard: the live animation at this frame's instant.
+
+        The frame clock of the other effects restarts every ``speed`` period, which drops the
+        blocks' own timing (they would appear at once). So the live clock runs here in the
+        engine's 5 ms steps, as on screen, up to the time of the frame.
+        """
+        target = self.frame_count * 1000.0 / self.frames_per_second
+        self.frame_count += 1
+        ok = True
+        if self._clock_ms is None:
+            self._clock_ms = 0.0
+            ok = self._live_step(0.0)
+        while self._clock_ms + MIN_INTERVAL <= target:
+            self._clock_ms += MIN_INTERVAL
+            ok = self._live_step(self._clock_ms)
+        return ok
+
+    def _live_step(self, now: float) -> bool:
+        self.now = now
+        self._run_live_clock(now)
+        return self._advance(now)
+
+    def _advance(self, now: float) -> bool:
+        """The stacking state machine, after the clock has set ``time_position``."""
         num = 1
         lightings = list(self.item.lightings)
         if not lightings:
