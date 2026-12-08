@@ -3,7 +3,8 @@
 // When the NGENUITY 3.x assets have been imported (ngenuity-for-linux import-assets INSTALLER.exe),
 // we use its original SVGs, inlined into the page so they inherit the text color
 // (classes "outlined", "filled" and "shaded", painted by the CSS). Without the assets,
-// each icon falls back to its own drawing below (1.8 stroke, text color).
+// each icon falls back to its own drawing below (1.8 stroke, text color). Some of these drawings
+// are adapted from Feather Icons (MIT License, see THIRD_PARTY_NOTICES.md).
 
 const OWN = {
   lights:
@@ -44,6 +45,17 @@ const OWN = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5h.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  keyUp: '<path d="M12 18V6M7 11l5-5 5 5"/>',
+  keyDown: '<path d="M12 6v12M7 13l5 5 5-5"/>',
+  keyLeft: '<path d="M18 12H6M11 7l-5 5 5 5"/>',
+  keyRight: '<path d="M6 12h12M13 7l5 5-5 5"/>',
+  browse:
+    '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+  mouseB4: '<rect x="9" y="3" width="10" height="18" rx="5"/><path d="M14 3v5M6 10l-2.5 2L6 14M3.5 12H7"/>',
+  mouseB5: '<rect x="5" y="3" width="10" height="18" rx="5"/><path d="M10 3v5M18 10l2.5 2-2.5 2M20.5 12H17"/>',
+  wheel: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 6.5v4"/>',
+  randomize:
+    '<path d="M3 7h3.5c2.5 0 4 2 5.5 5s3 5 5.5 5H21M3 17h3.5c1.6 0 2.8-.8 3.9-2.1M21 7h-3.5c-1.6 0-2.8.8-3.9 2.1M18 4l3 3-3 3M18 14l3 3-3 3"/>',
   brightMax:
     '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   brightMin: '<circle cx="12" cy="12" r="3.5"/>',
