@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://danielfreitasdev.github.io/ngenuity-for-linux/sitemap.xml
