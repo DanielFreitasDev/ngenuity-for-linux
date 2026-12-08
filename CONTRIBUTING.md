@@ -40,8 +40,9 @@ run the program with `--demo`.
 
 The images in `docs/images/` are generated. `node scripts/screenshots.mjs` takes the screenshots
 from the demo mode; set `NGL_ASSETS=~/.local/share/ngenuity-for-linux/assets` to show the original
-look (import it first, see the README), as the published images do. `python3 scripts/make_artwork.py`
-draws the banner and the social preview (needs Inkscape).
+look (import it first, see the README), as the published images do;
+`node scripts/screenshots.mjs falling-blocks` records only the Falling Blocks animation.
+`python3 scripts/make_artwork.py` draws the banner and the social preview (needs Inkscape).
 
 ## Project layout
 

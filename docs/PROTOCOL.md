@@ -68,7 +68,8 @@ PC mode).
 - Up to 110 frames; interval = `1000/fps − 16` ms (timing block: byte 0 = 8, byte 59 =
   interval, byte 61 = number of frames). NGENUITY always uses 20 fps, so 34 ms. NGENUITY for
   Linux lowers the rate when a whole animation does not fit in 110 frames at 20 fps (Stacking:
-  12 fps, 67 ms, at its default speed); the interval is one byte, so it stops at 255 ms.
+  12 fps, 67 ms, at its default speed), and saves Falling Blocks at one frame per step (10 fps,
+  84 ms, at its default speed); the interval is one byte, so it stops at 255 ms.
 - Key-press block: byte 0 = 0 none, 4 fade, 5 explosion, 6 blaze; bytes 1–3 and 5–7 = two colors;
   byte 57 = random colors; byte 59 = speed (0–255).
 

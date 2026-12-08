@@ -53,6 +53,10 @@ root, and nothing to install besides Python.
   presets automatically when a game starts (Proton games included).
 - 🖥️ **Screen mirror and video capture.** The keyboard follows the colors of your screen, live
   or from a recorded clip.
+- 🧱 **Falling Blocks, made for this keyboard.** An effect of its own: pieces of four keys fall
+  down the main block and the numeric keypad at once, full rows flash and clear, and the
+  navigation keys show the next piece. It follows where the keys really are, and loops seamlessly
+  in a profile.
 - 🎨 **The original look in one click.** The realistic keyboard photo, fonts, icons and wallpapers
   of NGENUITY, downloaded from the official installers on the HyperX website.
 - 🌍 **English, Português (Brasil) and Español.** It follows the language of your desktop, and
@@ -64,6 +68,11 @@ root, and nothing to install besides Python.
 
 <p align="center">
   <img src="docs/images/live-preview.webp" alt="Animation: the rainbow wave moving across the keyboard preview" width="88%">
+</p>
+
+<p align="center">
+  <img src="docs/images/falling-blocks.webp" alt="Animation: Falling Blocks, pieces of four keys falling down the main block and the numeric keypad, full rows flashing and clearing" width="88%">
+  <br><sub><b>Falling Blocks</b>, an effect made for this keyboard: one round, as a profile loops it.</sub>
 </p>
 
 ## Screenshots

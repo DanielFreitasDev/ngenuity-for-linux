@@ -55,6 +55,10 @@ máquina virtual, sem root, e sem instalar nada além do Python.
   predefinição sozinho quando um jogo abrir (inclusive jogos pelo Proton).
 - 🖥️ **Espelho de tela e captura de vídeo.** O teclado acompanha as cores da sua tela, ao vivo ou a
   partir de um trecho gravado.
+- 🧱 **Blocos caindo, feito para este teclado.** Um efeito próprio: peças de quatro teclas caem
+  pelo bloco principal e pelo teclado numérico ao mesmo tempo, linhas completas piscam e somem, e
+  as teclas de navegação mostram a próxima peça. Ele segue a posição real das teclas e fica em loop
+  perfeito num perfil.
 - 🎨 **O visual original em um clique.** A foto realista do teclado, as fontes, os ícones e os
   papéis de parede do NGENUITY, baixados dos instaladores oficiais no site da HyperX.
 - 🌍 **English, Português (Brasil) e Español.** Segue o idioma do seu sistema, e você pode escolher
@@ -66,6 +70,11 @@ máquina virtual, sem root, e sem instalar nada além do Python.
 
 <p align="center">
   <img src="docs/images/live-preview.webp" alt="Animação: a onda arco-íris passando pela prévia do teclado" width="88%">
+</p>
+
+<p align="center">
+  <img src="docs/images/falling-blocks.webp" alt="Animação: Blocos caindo, peças de quatro teclas descendo pelo bloco principal e pelo teclado numérico, linhas completas piscando e sumindo" width="88%">
+  <br><sub><b>Blocos caindo</b>, um efeito feito para este teclado: uma rodada, como um perfil a repete.</sub>
 </p>
 
 ## Telas

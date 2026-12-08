@@ -150,8 +150,9 @@ async function seed(call, names) {
     name: names.sunset,
     effects: [effect("cycle", { color: gradient(["#ff5f6d", "#ffc371", "#ff9a00", "#ff2d55"]) })],
   });
+  const blocks = await call("POST", "/api/presets", { name: names.blocks, effects: [effect("blocks")] });
   await call("POST", "/api/mode/pc", { preset_id: first.id });
-  return { first: first.id, neon: neon.id };
+  return { first: first.id, neon: neon.id, blocks: blocks.id };
 }
 
 // ------------------------------------------------------------------ capture
@@ -181,7 +182,7 @@ async function captureFreshInstall(browser) {
   try {
     await waitForServer();
     const token = readFileSync(join(home, "config", "ngenuity-for-linux", "session-token"), "utf8").trim();
-    await seed(api(token), { aurora: "Aurora", neon: "Neon Pulse", fps: "FPS", sunset: "Sunset", macro: "Build" });
+    await seed(api(token), { ...ENGLISH_NAMES, macro: "Build" });
     const { context, page } = await signedInPage(browser, token);
     await page.addInitScript(() => localStorage.setItem("hx-prefs", JSON.stringify({ lookInviteDismissed: true })));
     await open(page, "device/lights");
@@ -269,7 +270,10 @@ async function captureLanguage(browser, lang, suffix, labels, names) {
     await shoot(phone.page, `phone-lights${suffix}`);
     await phone.context.close();
 
-    if (!suffix) await recordAnimation(browser, token);
+    if (!suffix) {
+      await recordAnimation(browser, token);
+      await recordFallingBlocks(browser, token, ids.blocks);
+    }
   } finally {
     await stopServer(server);
     rmSync(home, { recursive: true, force: true });
@@ -319,9 +323,106 @@ async function recordAnimation(browser, token) {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// When a round of Falling Blocks ends in the video (s): its last step lights no key, so the photo of
+// the keyboard has the least color there. ffmpeg's signalstats measures the saturation of each frame.
+function roundEnd(video, crop, from, to) {
+  const log = execFileSync(
+    "ffmpeg",
+    ["-hide_banner", "-i", video, "-vf", `crop=${crop},signalstats,metadata=print:file=-`, "-f", "null", "-"],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  );
+  let time = null;
+  let best = [Infinity, null];
+  for (const line of log.split("\n")) {
+    const at = line.match(/pts_time:([\d.]+)/);
+    if (at) time = Number(at[1]);
+    const sat = line.match(/lavfi\.signalstats\.SATAVG=([\d.]+)/);
+    if (sat && time >= from && time <= to && Number(sat[1]) < best[0]) best = [Number(sat[1]), time];
+  }
+  if (best[1] === null) throw new Error("no end of a Falling Blocks round in the video");
+  return best[1];
+}
+
+// One round of Falling Blocks (9.6 s), cropped to the keyboard, as an animated WebP that loops
+// seamlessly: from the empty last step of one round to that of the next.
+async function recordFallingBlocks(browser, token, presetId) {
+  await api(token)("POST", "/api/mode/pc", { preset_id: presetId });
+  const dir = mkdtempSync(join(tmpdir(), "ngl-video-"));
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    colorScheme: "dark",
+    recordVideo: { dir, size: { width: 1280, height: 720 } },
+  });
+  await context.addInitScript((session) => localStorage.setItem("ngl-session", session), token);
+  const page = await context.newPage();
+  await open(page, "device/lights");
+  await settled(page);
+  const box = await page.locator(".kb-frame").first().boundingBox();
+  await page.waitForTimeout(22000);
+  await context.close();
+  const video = join(
+    dir,
+    readdirSync(dir).find((name) => name.endsWith(".webm")),
+  );
+  const crop = [box.width, box.height, box.x, box.y].map((v) => Math.round(v / 2) * 2).join(":");
+  // Between the ends of two rounds, as the video measures them (its clock drifts a little).
+  const first = roundEnd(video, crop, 2, 12);
+  const second = roundEnd(video, crop, first + 8, first + 11);
+  execFileSync("ffmpeg", [
+    "-y",
+    "-loglevel",
+    "error",
+    "-ss",
+    (first + 0.05).toFixed(2),
+    "-t",
+    (second - first).toFixed(2),
+    "-i",
+    video,
+    "-vf",
+    `crop=${crop},fps=10,scale=960:-1:flags=lanczos`,
+    "-c:v",
+    "libwebp_anim",
+    "-loop",
+    "0",
+    "-quality",
+    "75",
+    "-compression_level",
+    "6",
+    join(OUT, "falling-blocks.webp"),
+  ]);
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// `node scripts/screenshots.mjs falling-blocks` records only that animation.
+async function captureFallingBlocksOnly(browser) {
+  const home = mkdtempSync(join(tmpdir(), "ngl-shots-"));
+  const server = startServer(home, "en_US.UTF-8");
+  try {
+    await waitForServer();
+    const token = readFileSync(join(home, "config", "ngenuity-for-linux", "session-token"), "utf8").trim();
+    const ids = await seed(api(token), ENGLISH_NAMES);
+    await recordFallingBlocks(browser, token, ids.blocks);
+  } finally {
+    await stopServer(server);
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
 if (!ASSETS) console.warn("NGL_ASSETS is not set: the images will show the look of a fresh install.");
+const ENGLISH_NAMES = {
+  aurora: "Aurora",
+  neon: "Neon Pulse",
+  fps: "FPS",
+  sunset: "Sunset",
+  macro: "Build and run",
+  blocks: "Falling Blocks",
+};
 const browser = await chromium.launch();
 try {
+  if (process.argv[2] === "falling-blocks") {
+    await captureFallingBlocksOnly(browser);
+    process.exit(0);
+  }
   await captureFreshInstall(browser);
   await captureLanguage(
     browser,
@@ -335,7 +436,7 @@ try {
       settings: "Settings",
       language: "Language",
     },
-    { aurora: "Aurora", neon: "Neon Pulse", fps: "FPS", sunset: "Sunset", macro: "Build and run" },
+    ENGLISH_NAMES,
   );
   await captureLanguage(
     browser,
@@ -349,7 +450,7 @@ try {
       settings: "Configurações",
       language: "Idioma",
     },
-    { aurora: "Aurora", neon: "Neon", fps: "FPS", sunset: "Pôr do sol", macro: "Compilar e rodar" },
+    { aurora: "Aurora", neon: "Neon", fps: "FPS", sunset: "Pôr do sol", macro: "Compilar e rodar", blocks: "Blocos" },
   );
 } finally {
   await browser.close();
