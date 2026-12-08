@@ -25,5 +25,5 @@ squeezes them into 110 frames, so they play faster on the keyboard than on scree
 The same mechanism could keep their speed.
 **Evidence:** `tests/test_effects.py` (`test_stacking_records_a_whole_round_of_blocks`,
 `test_stacking_on_the_keyboard_follows_the_screen`), `tests/test_service.py`
-(`test_saving_writes_the_frame_rate_the_frames_were_made_for`). Hardware check of intervals other
-than 34 ms: pending the owner's test of v1.0.1.
+(`test_saving_writes_the_frame_rate_the_frames_were_made_for`). On hardware, the owner saved
+Stacking to profile 2 with v1.0.1 (12 fps, 67 ms interval) and saw the whole effect (2026-12-08).
