@@ -577,6 +577,15 @@ function connectEvents() {
     if (route.page === "capture" || ui.lights.view === "editor") refresh("panel");
   });
   source.addEventListener("job", (e) => onJob(JSON.parse(e.data)));
+  source.addEventListener("assets", (e) => {
+    ui.state.assets_job = JSON.parse(e.data);
+    document.dispatchEvent(new Event("ngl-assets-changed"));
+    if (ui.state.assets_job.state === "done") {
+      toast(t("settings.assetsDone"), "success");
+      // Fonts, icons and wallpapers are loaded when the page starts.
+      setTimeout(() => location.reload(), 1500);
+    }
+  });
   source.addEventListener("toast", (e) => toast(JSON.parse(e.data), "success"));
   source.addEventListener("keyboard", (e) => onKeyboardNote(JSON.parse(e.data)));
   source.onerror = () => {
@@ -708,6 +717,9 @@ on("unauthorized", () => {
   closeDialogs();
   showSignIn();
 });
+
+// The home page's invitation opens Settings at the section that downloads the original look.
+document.addEventListener("ngl-open-settings", (e) => pages.openSettings(applyTheme, e.detail));
 
 // The program was closed from Settings.
 document.addEventListener("ngl-closed", () => {

@@ -199,6 +199,10 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertNotIn(second["id"], [p["id"] for p in self.service.state["presets"]])
 
+    def test_downloading_the_original_look_needs_the_session(self):
+        response, _ = self.request("POST", "/api/assets/download", body={}, signed_in=False)
+        self.assertEqual(response.status, 401)
+
     def test_quit(self):
         response, _ = self.request("POST", "/api/quit", body={})
         self.assertEqual(response.status, 200)

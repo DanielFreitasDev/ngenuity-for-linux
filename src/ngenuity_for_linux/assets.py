@@ -1,7 +1,10 @@
 """Imports the visual assets used by the interface from an official NGENUITY installer.
 
-The user downloads the official NGENUITY installer from HyperX's website and
-imports it (``ngenuity-for-linux import-assets INSTALLER...``):
+The installers come from HyperX's website: the program can download the
+official ones itself (``ngenuity-for-linux import-assets --download``, or the
+button in Settings), checking their SHA-256 against the versions it was tested
+with, or the user can point it at installers they already have
+(``ngenuity-for-linux import-assets INSTALLER...``):
 
 - 2.39 (legacy): photo of the Alloy Origins in each layout, effect icons.
 - 3.x (the new NGENUITY, built with Avalonia): RBNo3.1 font, Inter font,
@@ -20,14 +23,23 @@ Velopack package (the .exe itself is a zip); the images live in the
 
 from __future__ import annotations
 
+import hashlib
 import io
 import mmap
 import os
 import shutil
+import ssl
 import struct
 import tempfile
+import urllib.request
 import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
+
+from . import APP_ID, __version__
+from .i18n import LocalizedError
 
 WANTED_PREFIXES = (
     "Assets/Devices/AlloyOrigins/",
@@ -58,6 +70,44 @@ NG3_WANTED = (
     ("lib/app/Avalonia.Fonts.Inter.dll", "/Assets/", "Inter"),
 )
 NG3_TYPES = (".svg", ".png", ".otf", ".ttf")
+
+
+@dataclass(frozen=True)
+class OfficialInstaller:
+    """An NGENUITY installer published by HyperX, pinned to the exact file this program was tested with."""
+
+    version: str
+    url: str
+    size: int
+    sha256: str
+
+
+# Linked from https://hyperx.com/pages/ngenuity. 2.39 has the Alloy Origins photo and the effect
+# icons; 3.2 has the fonts, icons and wallpapers of the current interface.
+OFFICIAL_INSTALLERS = (
+    OfficialInstaller(
+        "2.39.0.0",
+        "https://files.hyperx.com/software-installers/Ngenuity_Installer/HyperX_NGENUITY_Installer_2.39.0.0.exe",
+        435_175_216,
+        "b65a35856914e6628f5a1d64ca7c0d44822692268c0e79b5e81a2c021387295c",
+    ),
+    OfficialInstaller(
+        "3.2.0",
+        "https://files.hyperx.com/software-installers/ngenuity/stable/3.2.0/HyperX_NGENUITY_Installer.exe",
+        505_936_120,
+        "412784a9e773d672f82cf189d4b397499d58f2915f28f04f708da8abe94e92f5",
+    ),
+)
+DOWNLOAD_SIZE = sum(installer.size for installer in OFFICIAL_INSTALLERS)
+DOWNLOAD_TIMEOUT_S = 60
+# files.hyperx.com sends its own certificate twice and leaves out the DigiCert intermediate.
+# Browsers fetch it themselves; Python does not, so it ships here. The chain is still checked
+# up to the system's DigiCert root.
+HYPERX_INTERMEDIATE = "digicert-global-g2-tls-rsa-sha256-2020-ca1.pem"
+
+
+class DownloadError(LocalizedError):
+    pass
 
 
 def assets_dir() -> Path:
@@ -261,6 +311,78 @@ def _import_legacy(installer: Path, target: Path) -> int:
                     destination.write_bytes(msix.read(member))
                     copied += 1
     return copied
+
+
+def _tls_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.load_verify_locations(cadata=files(__package__).joinpath("data", HYPERX_INTERMEDIATE).read_text())
+    return context
+
+
+def _download_folder() -> Path:
+    """Large temporary downloads go to the user's cache, not to /tmp (often a small RAM disk)."""
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    folder = Path(base) / APP_ID
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def download_installer(
+    installer: OfficialInstaller, folder: Path, progress: Callable[[int], None], urlopen=None
+) -> Path:
+    """Downloads one official installer into ``folder`` and checks its size and SHA-256."""
+    urlopen = urlopen or (
+        lambda request: urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_S, context=_tls_context())
+    )
+    target = folder / f"HyperX_NGENUITY_Installer_{installer.version}.exe"
+    partial = target.with_name(target.name + ".part")
+    digest = hashlib.sha256()
+    request = urllib.request.Request(installer.url, headers={"User-Agent": f"{APP_ID}/{__version__}"})
+    try:
+        with urlopen(request) as response, open(partial, "wb") as out:
+            while chunk := response.read(1 << 20):
+                out.write(chunk)
+                digest.update(chunk)
+                progress(len(chunk))
+    except OSError as exc:
+        partial.unlink(missing_ok=True)
+        raise DownloadError("errors.downloadFailed", reason=str(exc)) from exc
+    if partial.stat().st_size != installer.size or digest.hexdigest() != installer.sha256:
+        partial.unlink()
+        raise DownloadError("errors.downloadChanged", version=installer.version)
+    partial.replace(target)
+    return target
+
+
+def download_and_import(
+    target: Path | None = None,
+    progress: Callable[[int, int], None] = lambda done, total: None,
+    installers: tuple[OfficialInstaller, ...] = OFFICIAL_INSTALLERS,
+    urlopen=None,
+) -> int:
+    """Downloads the official installers, imports their assets and deletes the installers.
+
+    ``progress(done, total)`` reports the downloaded bytes. Returns the number of files imported.
+    """
+    total = sum(installer.size for installer in installers)
+    done = 0
+
+    def advance(count: int) -> None:
+        nonlocal done
+        done += count
+        progress(done, total)
+
+    imported = 0
+    with tempfile.TemporaryDirectory(dir=_download_folder()) as folder:
+        for installer in installers:
+            path = download_installer(installer, Path(folder), advance, urlopen)
+            try:
+                imported += import_assets(path, target)
+            except (OSError, ValueError, zipfile.BadZipFile) as exc:  # a full disk, mostly
+                reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
+                raise DownloadError("errors.importFailed", reason=reason) from exc
+            path.unlink()
+    return imported
 
 
 def import_assets(installer: Path, target: Path | None = None) -> int:

@@ -1,11 +1,15 @@
 """Import of the NGENUITY 3.x assets."""
 
+import hashlib
 import io
+import os
+import ssl
 import struct
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from ngenuity_for_linux import assets
 
@@ -53,6 +57,33 @@ def fake_dotnet_dll(resources: list[bytes], align: bool) -> bytes:
     return bytes(head) + bytes(section)
 
 
+def fake_ngenuity3_installer() -> bytes:
+    """A small NGENUITY 3.x installer: a Velopack zip with Avalonia resources in its DLLs."""
+    controls = avalonia_blob(
+        {
+            "/Assets/Fonts/RBNo3.1-Book.otf": b"OTF",
+            "/Assets/Icons/a.svg": b"<svg/>",
+            "/Assets/Other/skip.txt": b"no",
+        }
+    )
+    main = avalonia_blob({"/Assets/Icons/icon-general-home.svg": b"<svg id='home'/>"})
+    images = avalonia_blob(
+        {
+            "/Images/Wallpapers/dark-01.png": b"PNG1",
+            "/Images/Thumbnails/dark-01.png": b"PNG2",
+            "/Logos/logo.png": b"PNG3",
+        }
+    )
+    inter = avalonia_blob({"/Assets/Inter-Regular.ttf": b"TTF"})
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        bundle.writestr("lib/app/NGENUITY.Controls.dll", fake_dotnet_dll([controls], align=False))
+        bundle.writestr("lib/app/NGENUITY.dll", fake_dotnet_dll([b"strings", main], align=False))
+        bundle.writestr("lib/app/NGENUITY.Assets.dll", fake_dotnet_dll([images], align=True))
+        bundle.writestr("lib/app/Avalonia.Fonts.Inter.dll", fake_dotnet_dll([inter], align=True))
+    return b"MZ-stub" + buffer.getvalue()  # zip after a prefix, like Velopack
+
+
 class AvaloniaResourcesTest(unittest.TestCase):
     def test_index_parsing(self):
         blob = avalonia_blob({"/Assets/Fonts/A.otf": b"font", "/Assets/Icons/b.svg": b"<svg/>"})
@@ -74,31 +105,9 @@ class AvaloniaResourcesTest(unittest.TestCase):
                 self.assertIn([("/Assets/Icons/x.svg", dll.index(b"<svg/>"), 6)], found)
 
     def test_import_from_velopack_bundle(self):
-        controls = avalonia_blob(
-            {
-                "/Assets/Fonts/RBNo3.1-Book.otf": b"OTF",
-                "/Assets/Icons/a.svg": b"<svg/>",
-                "/Assets/Other/skip.txt": b"no",
-            }
-        )
-        main = avalonia_blob({"/Assets/Icons/icon-general-home.svg": b"<svg id='home'/>"})
-        images = avalonia_blob(
-            {
-                "/Images/Wallpapers/dark-01.png": b"PNG1",
-                "/Images/Thumbnails/dark-01.png": b"PNG2",
-                "/Logos/logo.png": b"PNG3",
-            }
-        )
-        inter = avalonia_blob({"/Assets/Inter-Regular.ttf": b"TTF"})
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as bundle:
-            bundle.writestr("lib/app/NGENUITY.Controls.dll", fake_dotnet_dll([controls], align=False))
-            bundle.writestr("lib/app/NGENUITY.dll", fake_dotnet_dll([b"strings", main], align=False))
-            bundle.writestr("lib/app/NGENUITY.Assets.dll", fake_dotnet_dll([images], align=True))
-            bundle.writestr("lib/app/Avalonia.Fonts.Inter.dll", fake_dotnet_dll([inter], align=True))
         with tempfile.TemporaryDirectory() as tmp:
             installer = Path(tmp) / "HyperX_NGENUITY_Installer.exe"
-            installer.write_bytes(b"MZ-stub" + buffer.getvalue())  # zip after a prefix, like Velopack
+            installer.write_bytes(fake_ngenuity3_installer())
             target = Path(tmp) / "assets"
             count = assets.import_assets(installer, target)
             ng3 = target / "ng3"
@@ -109,3 +118,86 @@ class AvaloniaResourcesTest(unittest.TestCase):
             self.assertEqual((ng3 / "Thumbnails/dark-01.png").read_bytes(), b"PNG2")
             self.assertTrue((ng3 / "Inter/Inter-Regular.ttf").is_file())
             self.assertFalse((ng3 / "Other").exists())
+
+
+class FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+class DownloadTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        environment = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": f"{self.tmp.name}/cache"})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.payload = fake_ngenuity3_installer()
+        self.installer = assets.OfficialInstaller(
+            "3.2.0",
+            "https://example.invalid/installer.exe",
+            len(self.payload),
+            hashlib.sha256(self.payload).hexdigest(),
+        )
+
+    def test_download_checks_the_pinned_file_and_imports_it(self):
+        seen = []
+        target = Path(self.tmp.name) / "assets"
+        count = assets.download_and_import(
+            target,
+            progress=lambda done, total: seen.append((done, total)),
+            installers=(self.installer,),
+            urlopen=lambda request: FakeResponse(self.payload),
+        )
+        self.assertEqual(count, 7)
+        self.assertEqual(seen[-1], (len(self.payload), len(self.payload)))
+        self.assertTrue((target / "ng3/Fonts/RBNo3.1-Book.otf").is_file())
+        # The installer is deleted afterwards.
+        self.assertEqual(list((Path(self.tmp.name) / "cache/ngenuity-for-linux").iterdir()), [])
+
+    def test_a_different_file_is_refused(self):
+        changed = assets.OfficialInstaller("3.2.0", self.installer.url, self.installer.size, "0" * 64)
+        with self.assertRaises(assets.DownloadError) as caught:
+            assets.download_and_import(
+                Path(self.tmp.name) / "assets", installers=(changed,), urlopen=lambda r: FakeResponse(self.payload)
+            )
+        self.assertEqual(caught.exception.key, "errors.downloadChanged")
+        self.assertFalse((Path(self.tmp.name) / "assets/ng3").exists())
+
+    def test_network_errors_are_reported(self):
+        def broken(request):
+            raise OSError("connection reset")
+
+        with self.assertRaises(assets.DownloadError) as caught:
+            assets.download_and_import(Path(self.tmp.name) / "assets", installers=(self.installer,), urlopen=broken)
+        self.assertEqual(caught.exception.key, "errors.downloadFailed")
+
+    def test_a_full_disk_is_reported_and_the_download_is_removed(self):
+        full = OSError(28, "No space left on device")
+        with (
+            mock.patch.object(assets, "import_assets", side_effect=full),
+            self.assertRaises(assets.DownloadError) as caught,
+        ):
+            assets.download_and_import(
+                Path(self.tmp.name) / "assets",
+                installers=(self.installer,),
+                urlopen=lambda request: FakeResponse(self.payload),
+            )
+        self.assertEqual(caught.exception.key, "errors.importFailed")
+        self.assertIn("No space left on device", caught.exception.localized("en"))
+        self.assertEqual(list((Path(self.tmp.name) / "cache/ngenuity-for-linux").iterdir()), [])
+
+    def test_the_hyperx_chain_is_completed_with_the_bundled_intermediate(self):
+        context = assets._tls_context()
+        subjects = [dict(x[0] for x in cert["subject"]).get("commonName") for cert in context.get_ca_certs()]
+        self.assertIn("DigiCert Global G2 TLS RSA SHA256 2020 CA1", subjects)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+
+    def test_official_installers_are_pinned(self):
+        for installer in assets.OFFICIAL_INSTALLERS:
+            self.assertTrue(installer.url.startswith("https://files.hyperx.com/"))
+            self.assertRegex(installer.sha256, r"^[0-9a-f]{64}$")

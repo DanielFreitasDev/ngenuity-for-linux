@@ -14,7 +14,7 @@ import {
   toast,
 } from "./ui.js";
 import { icon } from "./icons.js";
-import { t, LANGUAGES, LANGUAGE_NAMES } from "./i18n.js";
+import { t, LANGUAGES, LANGUAGE_NAMES, formatNumber } from "./i18n.js";
 import {
   ui,
   api,
@@ -29,6 +29,8 @@ import {
   replacePreset,
   wallpaperOf,
   setWallpaper,
+  prefs,
+  setPref,
 } from "./store.js";
 import { PhotoKeyboard, SchematicKeyboard } from "./keyboard.js";
 import { recordCapture } from "./media.js";
@@ -103,7 +105,85 @@ export function homePage(go) {
       ),
     ),
   );
-  return h("div", { class: "home" }, card);
+  return h("div", { class: "home" }, card, lookInvite());
+}
+
+// ------------------------------------------------------ the original look
+
+const originalLookInstalled = () => {
+  const assets = ui.state.assets || {};
+  return Boolean(assets.keyboard) && Boolean(assets.ng3?.fonts || assets.ng3?.icons);
+};
+const downloadMegabytes = () => formatNumber(Math.round((ui.state.assets_job?.total ?? 941_111_336) / 1e6));
+
+// A first-run invitation on the home page, until the look is installed or the user says "not now".
+function lookInvite() {
+  if (originalLookInstalled() || prefs().lookInviteDismissed) return null;
+  return h(
+    "section",
+    { class: "invite-card", "aria-labelledby": "invite-title" },
+    h("span", { class: "invite-icon", html: icon("import") }),
+    h(
+      "div",
+      { class: "invite-body" },
+      h("h2", { class: "invite-title", id: "invite-title", text: t("home.inviteTitle") }),
+      h("p", { class: "box-text", text: t("home.inviteText") }),
+      h(
+        "div",
+        { class: "form-row" },
+        Button(t("home.inviteButton"), {
+          icon: "import",
+          kind: "primary",
+          onClick: () => document.dispatchEvent(new CustomEvent("ngl-open-settings", { detail: "assets" })),
+        }),
+        Button(t("home.inviteLater"), {
+          onClick: () => {
+            setPref("lookInviteDismissed", true);
+            refresh("all");
+          },
+        }),
+      ),
+    ),
+  );
+}
+
+// Settings › Visual assets: download the official installers and import the original look.
+function lookDownload() {
+  const job = ui.state.assets_job;
+  if (originalLookInstalled() && job?.state !== "running") return null;
+  const running = job?.state === "running";
+  const percent = running && job.total ? Math.floor((job.done / job.total) * 100) : 0;
+  return h(
+    "div",
+    { class: "look-download" },
+    h("p", { class: "box-text", text: t("settings.assetsDownloadText") }),
+    running
+      ? [
+          h(
+            "div",
+            {
+              class: "progress",
+              role: "progressbar",
+              "aria-label": t("settings.assetsDownload"),
+              "aria-valuemin": "0",
+              "aria-valuemax": "100",
+              "aria-valuenow": String(percent),
+            },
+            h("i", { style: `--p:${percent}%` }),
+          ),
+          h("p", {
+            class: "box-hint",
+            role: "status",
+            text: job.done >= job.total ? t("settings.assetsImporting") : t("settings.assetsDownloading", { percent }),
+          }),
+        ]
+      : Button(t("settings.assetsDownloadButton", { size: downloadMegabytes() }), {
+          icon: "import",
+          kind: "primary",
+          onClick: () => guarded(() => api("POST", "/api/assets/download", {})),
+        }),
+    job?.state === "error" ? h("p", { class: "box-hint look-error", role: "alert", text: job.error }) : null,
+  );
 }
 
 // ----------------------------------------------------------- video capture
@@ -255,9 +335,10 @@ async function quitProgram() {
   if (ok) document.dispatchEvent(new Event("ngl-closed"));
 }
 
-export function openSettings(applyTheme) {
-  windowDialog({
+export function openSettings(applyTheme, section = null) {
+  const win = windowDialog({
     label: () => t("settings.title"),
+    refreshOn: ["ngl-assets-changed"],
     build: ({ render }) => {
       const pref = document.documentElement.dataset.themePref || "dark";
       const assets = ui.state.assets || {};
@@ -338,12 +419,11 @@ export function openSettings(applyTheme) {
       );
       sections.assets = h(
         "section",
-        { class: "set-section" },
+        { class: "set-section", dataset: { section: "assets" } },
         h("span", { class: "sb-title", text: t("settings.assets") }),
         settingRow("NGENUITY 3.x", t("settings.assetsNg3"), ok(Boolean(assets.ng3?.fonts || assets.ng3?.icons))),
         settingRow("NGENUITY 2.39", t("settings.assetsLegacy"), ok(Boolean(assets.keyboard))),
-        h("p", { class: "box-hint", text: t("settings.assetsHint") }),
-        h("code", { class: "box-hint", text: "ngenuity-for-linux import-assets HyperX_NGENUITY_Installer.exe" }),
+        lookDownload(),
       );
       sections.about = h(
         "section",
@@ -388,6 +468,7 @@ export function openSettings(applyTheme) {
       ];
     },
   });
+  if (section) requestAnimationFrame(() => win.box?.querySelector(`[data-section="${section}"]`)?.scrollIntoView());
 }
 
 // ----------------------------------------------------------------- Presets

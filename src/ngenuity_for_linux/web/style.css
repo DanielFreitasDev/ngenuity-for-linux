@@ -16,6 +16,7 @@
   --accent-text: #3d9bf0;
   --accent-soft: rgba(0, 114, 207, 0.22);
   --danger: #e5484d;
+  --danger-text: #ff8f8f;
   --ok: #37c27a;
   --warn: #e9a23b;
 
@@ -67,6 +68,7 @@
 }
 
 :root[data-theme="light"] {
+  --danger-text: #c4262e;
   --text: #1b1b1b;
   --text-2: #3c3c3c;
   --text-3: #6b6b6b;
@@ -2603,6 +2605,40 @@ svg {
   border-color: var(--accent);
   color: #fff;
 }
+.invite-card {
+  width: min(1090px, 100%);
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 16px 20px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-l);
+  background: var(--panel-bg);
+}
+.invite-icon {
+  flex: none;
+  color: var(--accent-text);
+}
+.invite-body {
+  display: grid;
+  gap: 6px;
+}
+.invite-title {
+  font: 700 16px/1.3 var(--font-brand);
+}
+.look-download {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+.look-download .btn {
+  justify-self: start;
+}
+.look-error {
+  color: var(--danger-text);
+}
+
 .progress {
   height: 6px;
   border-radius: 999px;

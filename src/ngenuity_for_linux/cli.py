@@ -64,7 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
             "(2.39 and/or 3.x, the .exe files) into your data folder. The files stay on your computer."
         ),
     )
-    importer.add_argument("installers", nargs="+", type=Path, metavar="INSTALLER", help="path to the installer .exe")
+    importer.add_argument("installers", nargs="*", type=Path, metavar="INSTALLER", help="path to an installer .exe")
+    importer.add_argument(
+        "--download",
+        action="store_true",
+        help="download the official installers from the HyperX website (about 940 MB, deleted afterwards)",
+    )
     udev = commands.add_parser(
         "install-udev-rules",
         help="give your user access to the keyboard without root (asks for your password once)",
@@ -195,9 +200,38 @@ def _show(url: str, no_browser: bool) -> None:
 
 
 def import_assets(args: argparse.Namespace) -> int:
-    from .assets import assets_dir
+    from .assets import DOWNLOAD_SIZE, DownloadError, assets_dir, download_and_import
     from .assets import import_assets as run_import
 
+    if args.download:
+        print(f"Downloading the official NGENUITY installers ({DOWNLOAD_SIZE / 1e6:.0f} MB) from the HyperX website...")
+
+        interactive = sys.stdout.isatty()
+        shown = -1
+
+        def show(done: int, total: int) -> None:
+            nonlocal shown
+            line = f"  {done / total:6.1%}  {done / 1e6:5.0f} of {total / 1e6:.0f} MB"
+            if interactive:
+                print(f"\r{line}", end="", flush=True)
+            elif done * 10 // total > shown:  # in a log, one line every 10 %
+                shown = done * 10 // total
+                print(line, flush=True)
+
+        try:
+            count = download_and_import(progress=show)
+        except DownloadError as exc:
+            if interactive:
+                print()  # ends the progress line
+            log.error("%s", exc)
+            return 1
+        if interactive:
+            print()
+        print(f"{count} files imported into {assets_dir()}. Restart {APP_NAME} (or reload the page) to use them.")
+        return 0
+    if not args.installers:
+        log.error("give the installer files, or --download to get them from the HyperX website")
+        return 2
     for installer in args.installers:
         if not installer.is_file():
             log.error("file not found: %s", installer)

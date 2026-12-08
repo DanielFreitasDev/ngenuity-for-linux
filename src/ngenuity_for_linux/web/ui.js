@@ -1239,7 +1239,7 @@ export function windowDialog({ label, build, refreshOn = [] }) {
   document.body.append(backdrop);
   requestAnimationFrame(() => backdrop.classList.add("open"));
   (box.querySelector("[data-autofocus]") || box.querySelector("button"))?.focus();
-  return { close, render };
+  return { close, render, box };
 }
 
 // Closes open dialogs and windows (e.g. when the page changes through the address bar).

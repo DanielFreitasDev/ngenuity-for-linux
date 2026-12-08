@@ -234,6 +234,11 @@ def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Call
         # Used by a second launch of the program (which can read the token file) to open a new window.
         return {"code": codes.mint()}
 
+    @route("POST", "/api/assets/download")
+    def download_assets(body, **_):
+        service.download_assets()
+        return {"ok": True}
+
     @route("POST", "/api/quit")
     def quit_app(body, **_):
         # Answer first, then stop: the interface shows a "closed" message.

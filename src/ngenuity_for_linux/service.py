@@ -26,8 +26,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import assets, i18n, model
 from . import effects as fx
-from . import i18n, model
 from . import protocol as p
 from .device import AlloyOrigins, CommandRejected, NoAcks
 from .i18n import LocalizedError
@@ -136,6 +136,7 @@ class Service:
         self.connected = False
         self.transport_mode = None
         self.job: dict | None = None
+        self.assets_job: dict | None = None
         self.last_error: LocalizedError | None = None
 
         self.engine = fx.EffectEngine(list(self.keys))
@@ -242,6 +243,7 @@ class Service:
                 "captures": self.state["captures"],
                 "settings": self._settings_view(),
                 "job": self.job,
+                "assets_job": self.assets_job,
             }
 
     # ============================================================== presets
@@ -696,6 +698,40 @@ class Service:
 
     def _publish_settings(self) -> None:
         self.events.publish("settings", self._settings_view())
+
+    # ======================================================= original look
+
+    def download_assets(self) -> None:
+        """Downloads the official NGENUITY installers and imports the original look, in the background."""
+        with self._state_lock:
+            if self.assets_job and self.assets_job["state"] == "running":
+                raise ServiceError("errors.downloadInProgress")
+            self.assets_job = {"state": "running", "done": 0, "total": assets.DOWNLOAD_SIZE}
+        self.events.publish("assets", self.assets_job)
+        threading.Thread(target=self._assets_job, name="ngl-assets", daemon=True).start()
+
+    def _assets_job(self) -> None:
+        last_report = 0.0
+
+        def progress(done: int, total: int) -> None:
+            nonlocal last_report
+            now = self._now()
+            if now - last_report >= 0.25 or done == total:
+                last_report = now
+                with self._state_lock:
+                    self.assets_job = {"state": "running", "done": done, "total": total}
+                self.events.publish("assets", self.assets_job)
+
+        try:
+            count = assets.download_and_import(progress=progress)
+            log.info("original look imported: %s files", count)
+            job = {"state": "done", "files": count, "done": assets.DOWNLOAD_SIZE, "total": assets.DOWNLOAD_SIZE}
+        except Exception as exc:  # reported to the interface; the job must not stay "running"
+            log.exception("could not download the original look")
+            job = {"state": "error", "error": _as_error(exc).localized(self.locale)}
+        with self._state_lock:
+            self.assets_job = job
+        self.events.publish("assets", job)
 
     # ============================================================= captures
 
