@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-08
+
+First public release.
+
+### Added
+
+- Support for the HyperX Alloy Origins keyboard (`03f0:0591`, tested on firmware 21.21, and the
+  Kingston `0951:16e5`), with the ANSI, ISO, ABNT2 and JIS layouts.
+- The 18 lighting effects of NGENUITY in layers, live from the PC or saved to the keyboard's 3
+  onboard profiles together with key remaps, macros and Game Mode.
+- Key remapping (keys, mouse buttons, media keys, shortcuts, disable), macros, launcher keys,
+  Game Mode and Game Link.
+- Screen mirror and video capture effects.
+- A web interface in the style of NGENUITY 3.x, in English, Brazilian Portuguese and Spanish,
+  following the language of the desktop session, with light and dark themes.
+- The original NGENUITY look in one click: the program downloads the official installers from the
+  HyperX website, checks them against pinned SHA-256 values and imports the keyboard photo, fonts,
+  icons and wallpapers.
+- A session token, one-time sign-in links and cross-site protections for the local API.
+- The `ngenuity-for-linux` command: start or reopen the program, get the original look
+  (`import-assets --download`, or from installer files), install the udev rules and the menu entry.
+- Packages for Debian/Ubuntu, Fedora/openSUSE and Arch Linux, a single-file `.pyz`, a wheel and a
+  container image.
+
+[Unreleased]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/tag/v1.0.0
