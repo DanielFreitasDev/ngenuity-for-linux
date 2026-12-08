@@ -31,3 +31,12 @@ test("the Settings window has no serious accessibility problems", async ({ page 
   await settled(page);
   expect(await scan(page)).toEqual([]);
 });
+
+test("a primary button keeps legible text under the pointer", async ({ page }) => {
+  await open(page, "home");
+  await openSettings(page);
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: /^Download the original look/ }).hover();
+  await settled(page);
+  expect(await scan(page)).toEqual([]);
+});

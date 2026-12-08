@@ -11,7 +11,8 @@
   --font-brand: "RBNo3.1", "HX Inter", "Segoe UI", system-ui, sans-serif;
 
   --accent: #0072cf;
-  --accent-hover: #1683de;
+  /* Lighter than --accent, yet white text on it keeps 4.5:1 (WCAG AA): #1683de gave 3.9:1. */
+  --accent-hover: #0676d4;
   --accent-press: #005fae;
   --accent-text: #3d9bf0;
   --accent-soft: rgba(0, 114, 207, 0.22);
@@ -1277,6 +1278,8 @@ svg {
 .btn.primary:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  /* The lighter edge makes the hover visible; the focus outline stays outside the button. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 .btn.primary:active {
   background: var(--accent-press);
