@@ -39,7 +39,14 @@ export default defineConfig({
   webServer: [server(18790, "en_US.UTF-8"), server(18791, "pt_BR.UTF-8")],
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+      // Playwright's Firefox crashes (content process SIGSEGV) in about 5% of the axe scans of these
+      // pages, locally and in CI; the home page ran crash-free for minutes without them. A crash says nothing
+      // about the page, and a real failure fails every attempt; retried tests show up as flaky.
+      retries: process.env.CI ? 2 : 0,
+    },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
     { name: "mobile-safari", use: { ...devices["iPhone 14"] } },

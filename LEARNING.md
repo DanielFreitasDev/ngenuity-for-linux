@@ -13,6 +13,7 @@ Read the entries related to the task. Details are in `docs/learning/`.
 - [127.0.0.1 cookies reach every port](docs/learning/gotcha-loopback-cookies-every-port.md) — the session is a bearer token kept per origin, never a cookie.
 - [Brazilian Portuguese plural rules put zero in "one"](docs/learning/gotcha-pt-br-plural-zero.md) — pt-BR uses the pt-PT plural rules.
 - [axe measures colors while elements fade in](docs/learning/gotcha-axe-contrast-during-animations.md) — wait for entrance animations before scanning.
+- [Playwright's Firefox crashes during axe scans](docs/learning/gotcha-firefox-crashes-under-axe.md) — content process SIGSEGV in ~5% of scans; Firefox gets two CI retries.
 
 ## Architecture decisions
 
