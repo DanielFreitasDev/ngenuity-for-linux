@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata: how software centers (GNOME Software, KDE Discover) present the app. -->
+<component type="desktop-application">
+  <id>io.github.danielfreitasdev.NgenuityForLinux</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>NGENUITY for Linux</name>
+  <summary>Lighting, key remapping and macros for the HyperX Alloy Origins</summary>
+  <summary xml:lang="pt-BR">Iluminação, remapeamento de teclas e macros para o HyperX Alloy Origins</summary>
+  <summary xml:lang="es">Iluminación, reasignación de teclas y macros para el HyperX Alloy Origins</summary>
+
+  <developer id="io.github.danielfreitasdev">
+    <name>Daniel Freitas</name>
+  </developer>
+
+  <description>
+    <p>
+      An unofficial, open-source alternative to HyperX NGENUITY for Linux. It controls the HyperX Alloy
+      Origins mechanical keyboard without root and with an interface in the style of NGENUITY 3.x.
+    </p>
+    <ul>
+      <li>Lighting effects in layers: wave, breathing, color cycle, swipe, explosion and more</li>
+      <li>Live effects from the PC, or saved to the keyboard's three onboard profiles</li>
+      <li>Key remapping, macros, launcher, media keys and Game Mode</li>
+      <li>Presets with Game Link, export and import</li>
+      <li>Interface in English, Brazilian Portuguese and Spanish</li>
+    </ul>
+    <p>
+      Not affiliated with, endorsed by or sponsored by HP Inc. or HyperX. HyperX, NGENUITY and Alloy
+      Origins are trademarks of HP Inc.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.danielfreitasdev.NgenuityForLinux.desktop</launchable>
+  <url type="homepage">https://danielfreitasdev.github.io/ngenuity-for-linux/</url>
+  <url type="bugtracker">https://github.com/DanielFreitasDev/ngenuity-for-linux/issues</url>
+  <url type="vcs-browser">https://github.com/DanielFreitasDev/ngenuity-for-linux</url>
+
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <keywords>
+    <keyword>HyperX</keyword>
+    <keyword>NGENUITY</keyword>
+    <keyword>Alloy Origins</keyword>
+    <keyword>RGB</keyword>
+    <keyword>keyboard</keyword>
+    <keyword>macro</keyword>
+  </keywords>
+
+  <!-- Software centers can suggest the app when one of these keyboards is plugged in. -->
+  <provides>
+    <modalias>usb:v03F0p0591d*</modalias>
+    <modalias>usb:v0951p16E5d*</modalias>
+  </provides>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Lighting effects and presets</caption>
+      <image>https://raw.githubusercontent.com/DanielFreitasDev/ngenuity-for-linux/main/docs/images/lights-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Key remapping and macros</caption>
+      <image>https://raw.githubusercontent.com/DanielFreitasDev/ngenuity-for-linux/main/docs/images/keys-dark.png</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="1.0.0" date="2026-12-08">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>
