@@ -2210,6 +2210,8 @@ svg {
 }
 .dialog-text {
   color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .dialog-actions {
   display: flex;

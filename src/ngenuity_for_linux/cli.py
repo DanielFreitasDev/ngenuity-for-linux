@@ -130,10 +130,33 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _open_running_instance(args: argparse.Namespace, token: str) -> int:
-    """The port is taken: if it is this program, open a new window of it."""
-    from .server import COOKIE_NAME, sign_in_url
+def listener_uid(port: int, proc_net: Path = Path("/proc/net")) -> int | None:
+    """User id that owns the socket listening on the loopback (or any) address at ``port``."""
+    loopback = {"0100007F", "00000000", "00000000000000000000000001000000", "00000000000000000000000000000000"}
+    for table in ("tcp", "tcp6"):
+        try:
+            lines = (proc_net / table).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            address, _, port_hex = fields[1].partition(":")
+            if fields[3] == "0A" and int(port_hex, 16) == port and address in loopback:  # 0A = LISTEN
+                return int(fields[7])
+    return None
 
+
+def _open_running_instance(args: argparse.Namespace, token: str) -> int:
+    """The port is taken: if it is this program, open a new window of it.
+
+    The token is sent only to a server run by this same user: another user could
+    otherwise listen on the port first and collect it.
+    """
+    from .server import AUTH_SCHEME, sign_in_url
+
+    if listener_uid(args.port) != os.getuid():
+        log.error("port %s is in use by another program; choose another one with --port", args.port)
+        return 1
     base = f"http://127.0.0.1:{args.port}"
     try:
         with _LOCAL.open(f"{base}/healthz", timeout=3) as response:
@@ -147,13 +170,15 @@ def _open_running_instance(args: argparse.Namespace, token: str) -> int:
         f"{base}/api/sign-in-codes",
         data=b"{}",
         method="POST",
-        headers={"Content-Type": "application/json", "Cookie": f"{COOKIE_NAME}={token}"},
+        headers={"Content-Type": "application/json", "Authorization": f"{AUTH_SCHEME} {token}"},
     )
     try:
         with _LOCAL.open(request, timeout=3) as response:
             code = json.load(response)["code"]
     except (OSError, ValueError, KeyError):
-        log.error("%s is already running on port %s, started by another user", APP_NAME, args.port)
+        log.error(
+            "%s on port %s did not accept this user's session; was it started with another HOME?", APP_NAME, args.port
+        )
         return 1
     log.info("%s is already running; opening a new window", APP_NAME)
     _show(sign_in_url(args.port, code), args.no_browser)
@@ -222,15 +247,28 @@ def install_udev_rules(args: argparse.Namespace) -> int:
 # ----------------------------------------------------- install-desktop-entry
 
 
+def _desktop_quote(argument: str) -> str:
+    """Quotes one argument of a desktop entry's Exec key (Desktop Entry Specification).
+
+    Arguments with reserved characters (a space, for instance) go between double quotes, with
+    " ` $ and \\ escaped; then, as for any string value, every backslash is doubled.
+    """
+    argument = argument.replace("%", "%%")
+    if not any(c in argument for c in " \t\n\"'\\><~|&;$*?#()`"):
+        return argument
+    quoted = '"' + "".join("\\" + c if c in '"`$\\' else c for c in argument) + '"'
+    return quoted.replace("\\", "\\\\")
+
+
 def _exec_line() -> str:
     """How the menu entry starts this same installation of the program."""
     launcher = shutil.which(APP_ID)
     if launcher:
-        return launcher
+        return _desktop_quote(launcher)
     archive = Path(sys.argv[0]).resolve()
     if archive.suffix == ".pyz":
-        return f"{sys.executable} {archive}"
-    return f"{sys.executable} -m ngenuity_for_linux"
+        return f"{_desktop_quote(sys.executable)} {_desktop_quote(str(archive))}"
+    return f"{_desktop_quote(sys.executable)} -m ngenuity_for_linux"
 
 
 def install_desktop_entry(args: argparse.Namespace) -> int:

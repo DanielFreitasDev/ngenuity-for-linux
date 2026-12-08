@@ -28,8 +28,36 @@ export const refresh = (part = "all") => emit("refresh", part);
 
 export const uid = () => crypto.randomUUID().replaceAll("-", "");
 
+// ---------------------------------------------------------------- session
+
+// The session token is kept per origin (scheme, host and port): unlike a cookie, another program
+// listening on 127.0.0.1 at another port cannot receive it.
+const SESSION_KEY = "ngl-session";
+const sessionToken = () => {
+  try {
+    return localStorage.getItem(SESSION_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+export const authHeaders = () => ({ Authorization: `Bearer ${sessionToken()}` });
+
+// The program opens the browser at /?code=<one-time code>: exchange it for the token and clean the
+// address (the code is spent anyway).
+export async function signInFromAddress() {
+  const code = new URLSearchParams(location.search).get("code");
+  if (!code) return;
+  history.replaceState(null, "", `${location.pathname}${location.hash}`);
+  const response = await fetch("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  }).catch(() => null);
+  if (response?.ok) localStorage.setItem(SESSION_KEY, (await response.json()).token);
+}
+
 export async function api(method, path, body) {
-  const options = { method, headers: {} };
+  const options = { method, headers: authHeaders() };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -46,6 +74,81 @@ export async function api(method, path, body) {
   // A cut answer (the connection dropped while it arrived) is a failure, not an empty state.
   if (data === null) throw new Error(t("errors.noConnection"));
   return data;
+}
+
+// Server-sent events read with fetch, so the request can carry the session header (EventSource
+// cannot send headers). Like EventSource, it reconnects by itself, waiting longer each time.
+export class EventStream {
+  constructor(url) {
+    this.url = url;
+    this.listeners = new Map();
+    this.onopen = null;
+    this.onerror = null;
+    this.closed = false;
+    this.controller = null;
+    this.run();
+  }
+
+  addEventListener(name, handler) {
+    if (!this.listeners.has(name)) this.listeners.set(name, []);
+    this.listeners.get(name).push(handler);
+  }
+
+  close() {
+    this.closed = true;
+    this.controller?.abort();
+  }
+
+  async run() {
+    let delay = 1000;
+    while (!this.closed) {
+      this.controller = new AbortController();
+      try {
+        const response = await fetch(this.url, {
+          headers: authHeaders(),
+          cache: "no-store",
+          signal: this.controller.signal,
+        });
+        if (response.status === 401) {
+          this.closed = true;
+          emit("unauthorized");
+          break;
+        }
+        if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+        delay = 1000;
+        this.onopen?.();
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          let end;
+          while ((end = buffer.indexOf("\n\n")) >= 0) {
+            this.dispatch(buffer.slice(0, end));
+            buffer = buffer.slice(end + 2);
+          }
+        }
+      } catch {
+        /* connection lost (or closed on purpose): try again below */
+      }
+      if (this.closed) break;
+      this.onerror?.();
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, 10000);
+    }
+  }
+
+  dispatch(block) {
+    let name = "message";
+    const data = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) name = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (!data.length) return; // a comment, such as the ": ping" that keeps the connection alive
+    for (const handler of this.listeners.get(name) ?? []) handler({ data: data.join("\n") });
+  }
 }
 
 export async function guarded(action) {

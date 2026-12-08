@@ -4,19 +4,22 @@ Security model. The API can change the keyboard and configure keys that run
 programs on the PC, so it is protected even though it only listens on the
 loopback interface:
 
-- Session token: the API and the imported assets need a cookie with the
-  token stored in the user's configuration directory (0600). Other users and
-  programs on the machine can reach the port but cannot read the token.
-- Sign-in codes: the browser is opened at ``/?code=...`` with a one-time
-  code that expires in a few minutes; the server exchanges it for the HttpOnly,
-  SameSite=Strict cookie and redirects to ``/``. The token itself never goes
-  on a command line, where other users could read it in the process list.
+- Session token: every API request carries ``Authorization: Bearer <token>``,
+  the token stored in the user's configuration directory (0600). Other users
+  and programs on the machine can reach the port but cannot read the token.
+- No cookies: a browser would send a cookie for 127.0.0.1 to any port, also to
+  a server run by another user. The page keeps the token in localStorage,
+  which is isolated per origin (port included).
+- Sign-in codes: the browser is opened at ``/?code=...`` with a one-time code
+  that expires in a few minutes; the page exchanges it at ``/api/session`` for
+  the token. The token itself never goes on a command line, where other users
+  could read it in the process list.
 - DNS rebinding: requests whose Host is not a loopback name are refused.
-- Cross-site requests: changes must be JSON (a form from another site cannot
-  send JSON without a CORS preflight, which this server never accepts), the
-  cookie is SameSite=Strict and the Origin / Sec-Fetch-Site headers are
-  checked.
-- Static files are public (they are this program's own code).
+- Cross-site requests: a page from another site cannot read the answers, and
+  the Authorization header and JSON bodies need a CORS preflight, which this
+  server never grants; the Origin and Sec-Fetch-Site headers are checked too.
+- Static files and the imported HyperX assets are public: they are this
+  program's own code and copies of the user's NGENUITY installer.
 """
 
 from __future__ import annotations
@@ -31,10 +34,9 @@ import threading
 import time
 from collections.abc import Callable
 from http import HTTPStatus
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from . import APP_ID, __version__
 from .assets import NG3_DIR, assets_dir
@@ -45,9 +47,8 @@ from .service import Service, ServiceError
 
 log = logging.getLogger("ngenuity_for_linux.http")
 
-COOKIE_NAME = "ngl_session"
-COOKIE_MAX_AGE_S = 365 * 24 * 3600
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+AUTH_SCHEME = "Bearer"
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 JS_MODULES = (
     "app",
     "store",
@@ -130,20 +131,27 @@ def _locale_file(language: str) -> bytes:
     return files(__package__).joinpath("locales", f"{language}.json").read_bytes()
 
 
-def _hostname(value: str) -> str:
-    """The host part of a Host header or URL authority, lowercase, without the port."""
-    value = value.strip().lower()
-    if value.startswith("["):
-        return value.split("]", 1)[0] + "]"
-    return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
+def _authority(value: str) -> tuple[str, int | None] | None:
+    """(hostname, port) of a Host header or URL authority; None when it is malformed."""
+    try:
+        parts = urlsplit(f"//{value.strip()}")
+        if parts.username is not None or parts.password is not None or parts.path or parts.query:
+            return None
+        return (parts.hostname or "", parts.port)
+    except ValueError:
+        return None
+
+
+def _is_loopback(authority: tuple[str, int | None] | None) -> bool:
+    return authority is not None and authority[0] in LOOPBACK_HOSTS
 
 
 def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Callable[[], None]):
     routes = []
 
-    def route(method: str, pattern: str):
+    def route(method: str, pattern: str, public: bool = False):
         def register(fn):
-            routes.append((method, re.compile(f"^{pattern}$"), fn))
+            routes.append((method, re.compile(f"^{pattern}$"), fn, public))
             return fn
 
         return register
@@ -214,6 +222,13 @@ def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Call
         service.delete_capture(capture_id)
         return {"ok": True}
 
+    @route("POST", "/api/session", public=True)
+    def open_session(body, **_):
+        # The page exchanges the one-time code of its address for the session token.
+        if not codes.redeem(str(body.get("code", ""))):
+            raise ApiError(HTTPStatus.UNAUTHORIZED, "errors.invalidSignInCode")
+        return {"token": token}
+
     @route("POST", "/api/sign-in-codes")
     def sign_in_code(body, **_):
         # Used by a second launch of the program (which can read the token file) to open a new window.
@@ -231,6 +246,8 @@ def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Call
         server_version = APP_ID
         sys_version = ""
         protocol_version = "HTTP/1.1"
+        # Idle connections (and slow clients that never finish a request) are closed after a while.
+        timeout = 60
 
         def log_message(self, format, *args):  # the parameter name comes from BaseHTTPRequestHandler
             log.debug("%s %s", self.address_string(), format % args)
@@ -246,33 +263,32 @@ def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Call
 
         def _dispatch(self, method: str) -> None:
             try:
-                if _hostname(self.headers.get("Host", "")) not in LOOPBACK_HOSTS:
+                host = _authority(self.headers.get("Host", ""))
+                if not _is_loopback(host):
                     raise ApiError(HTTPStatus.FORBIDDEN, "errors.forbiddenHost")
-                url = urlsplit(self.path)
-                path = url.path
+                path = urlsplit(self.path).path
                 if method == "GET" and path == "/healthz":
                     return self._json(HTTPStatus.OK, {"app": APP_ID, "version": __version__})
-                if method == "GET" and path == "/" and "code" in parse_qs(url.query):
-                    return self._sign_in(parse_qs(url.query)["code"][0])
                 if method == "GET" and path in STATIC_FILES:
                     return self._static(*STATIC_FILES[path])
                 if method == "GET" and path.startswith("/locales/"):
                     return self._locale(path[len("/locales/") :])
-                # Everything below belongs to the signed-in interface.
-                self._check_session()
-                if method != "GET":
-                    self._check_origin()
                 if method == "GET" and path.startswith("/assets/"):
                     return self._asset(path[len("/assets/") :])
-                if method == "GET" and path == "/api/events":
-                    return self._events()
-                # DELETE carries no body: being a non-simple method, a cross-site DELETE always needs a
-                # CORS preflight, which this server never grants.
-                body = self._read_json() if method == "POST" else {}
-                for route_method, pattern, fn in routes:
+                if method != "GET":
+                    self._check_origin(host)
+                for route_method, pattern, fn, public in routes:
                     match = pattern.match(path)
                     if match and route_method == method:
+                        if not public:
+                            self._check_session()
+                        # DELETE carries no body: being a non-simple method, a cross-site DELETE always
+                        # needs a CORS preflight, which this server never grants.
+                        body = self._read_json() if method == "POST" else {}
                         return self._json(HTTPStatus.OK, fn(body, **match.groupdict()))
+                if method == "GET" and path == "/api/events":
+                    self._check_session()
+                    return self._events()
                 raise ApiError(HTTPStatus.NOT_FOUND, "errors.notFound")
             except ApiError as exc:
                 self._error(exc.status, exc)
@@ -288,50 +304,37 @@ def make_handler(service: Service, token: str, codes: SignInCodes, on_quit: Call
 
         # ------------------------------------------------------- security
 
-        def _session_cookie(self) -> str:
-            try:
-                cookie = SimpleCookie(self.headers.get("Cookie", ""))
-            except CookieError:
-                return ""
-            morsel = cookie.get(COOKIE_NAME)
-            return morsel.value if morsel else ""
-
         def _check_session(self) -> None:
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 raise ApiError(HTTPStatus.FORBIDDEN, "errors.forbiddenOrigin")
-            if not hmac.compare_digest(self._session_cookie().encode(), token.encode()):
+            scheme, _, presented = self.headers.get("Authorization", "").partition(" ")
+            if scheme != AUTH_SCHEME or not hmac.compare_digest(presented.strip().encode(), token.encode()):
                 raise ApiError(HTTPStatus.UNAUTHORIZED, "errors.unauthorized")
 
-        def _check_origin(self) -> None:
+        def _check_origin(self, host: tuple[str, int | None]) -> None:
+            """Changes must come from this server's own page (or from a non-browser client)."""
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                raise ApiError(HTTPStatus.FORBIDDEN, "errors.forbiddenOrigin")
             origin = self.headers.get("Origin")
             if origin is None:
-                return  # not a browser (curl, tests): the session cookie is still required
+                return  # not a browser (curl, tests, a second launch): the token is still required
             parts = urlsplit(origin)
-            if parts.scheme != "http" or _hostname(parts.netloc) not in LOOPBACK_HOSTS:
+            if parts.scheme != "http" or (_authority(parts.netloc) or ("", None))[1] != host[1]:
                 raise ApiError(HTTPStatus.FORBIDDEN, "errors.forbiddenOrigin")
-
-        def _sign_in(self, code: str) -> None:
-            """``/?code=...``: a valid code becomes the session cookie and a clean URL; otherwise the normal page."""
-            if not codes.redeem(code):
-                return self._static(*STATIC_FILES["/"])
-            self.send_response(HTTPStatus.SEE_OTHER)
-            self.send_header(
-                "Set-Cookie",
-                f"{COOKIE_NAME}={token}; Path=/; Max-Age={COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Strict",
-            )
-            self.send_header("Location", "/")
-            self.send_header("Content-Length", "0")
-            self.send_header("Cache-Control", "no-store")
-            for name, value in SECURITY_HEADERS.items():
-                self.send_header(name, value)
-            self.end_headers()
+            if not _is_loopback(_authority(parts.netloc)):
+                raise ApiError(HTTPStatus.FORBIDDEN, "errors.forbiddenOrigin")
 
         # -------------------------------------------------------- answers
 
         def _read_json(self) -> dict:
             if not self.headers.get("Content-Type", "").startswith("application/json"):
                 raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "errors.jsonRequired")
-            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if length < 0:
+                raise ApiError(HTTPStatus.BAD_REQUEST, "errors.invalidRequest", detail="Content-Length")
             if length > MAX_BODY:
                 raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "errors.bodyTooLarge")
             try:

@@ -1,7 +1,7 @@
 // The interface shell in the style of NGENUITY 3.x: sidebar (preset, devices,
 // apps), home page, the keyboard page with the "notch" tab panel (Lights, Keys,
 // Settings) and the live events.
-import { h, fill, IconButton, toast, closePopover, closeDialogs } from "./ui.js";
+import { h, fill, IconButton, toast, closePopover, closeDialogs, confirmDialog } from "./ui.js";
 import { t, setLanguage, getLanguage, LANGUAGES } from "./i18n.js";
 import { icon, loadIconPack, brandLogo } from "./icons.js";
 import {
@@ -17,6 +17,8 @@ import {
   replacePreset,
   uid,
   hasPendingSave,
+  EventStream,
+  signInFromAddress,
 } from "./store.js";
 import * as lights from "./lights.js";
 import * as keys from "./keys.js";
@@ -529,8 +531,11 @@ on("refresh", (part) => {
 
 // ------------------------------------------------------------------ events
 
+let eventStream = null;
+
 function connectEvents() {
-  const source = new EventSource("/api/events");
+  const source = new EventStream("/api/events");
+  eventStream = source;
   source.addEventListener("frame", (e) => {
     ui.frame = JSON.parse(e.data);
     view?.paint?.(ui.frame);
@@ -630,6 +635,19 @@ async function importPreset(e) {
   (data.effects || []).forEach((fx) => {
     fx.id = uid();
   });
+  // A preset shared by someone else can make keys open programs, files or websites (launcher):
+  // show them and keep them only if the user trusts the file. Closing the dialog removes them.
+  const launchers = Object.entries(data.assignments || {}).filter(([, a]) => a?.type === "open");
+  if (launchers.length) {
+    const list = launchers.map(([, a]) => `• ${String(a.target ?? "")}`).join("\n");
+    const keep = await confirmDialog(t("presets.importLaunchersTitle"), t("presets.importLaunchersText", { list }), {
+      confirm: t("presets.importLaunchersKeep"),
+      cancel: t("presets.importLaunchersRemove"),
+      danger: true,
+      icon: "confirm",
+    });
+    if (!keep) for (const [code] of launchers) delete data.assignments[code];
+  }
   const saved = await guarded(() => api("POST", "/api/presets", data));
   if (saved) {
     replacePreset(saved);
@@ -694,6 +712,7 @@ on("unauthorized", () => {
 // The program was closed from Settings.
 document.addEventListener("ngl-closed", () => {
   signedOut = true;
+  eventStream?.close();
   closeDialogs();
   showMessage("quit.closedTitle", "quit.closedText");
 });
@@ -701,6 +720,7 @@ document.addEventListener("ngl-closed", () => {
 async function boot() {
   dom.sidebar = $("#sidebar");
   dom.main = $("#main");
+  await signInFromAddress();
   let state;
   try {
     state = await api("GET", "/api/state");

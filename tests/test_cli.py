@@ -61,9 +61,36 @@ class DesktopEntryTest(unittest.TestCase):
             self.assertFalse(icon.exists())
 
 
+class ListenerOwnerTest(unittest.TestCase):
+    TABLE = (
+        "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+        "   0: 0100007F:223D 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 11 1\n"
+        "   1: 0100007F:2710 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1001        0 12 1\n"
+        "   2: 0100007F:2711 0100007F:A000 01 00000000:00000000 00:00000000 00000000  1000        0 13 1\n"
+    )
+
+    def test_owner_of_a_listening_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tcp").write_text(self.TABLE)
+            self.assertEqual(cli.listener_uid(8765, Path(tmp)), 1000)
+            self.assertEqual(cli.listener_uid(10000, Path(tmp)), 1001)
+            self.assertIsNone(cli.listener_uid(10001, Path(tmp)))  # connected, not listening
+            self.assertIsNone(cli.listener_uid(9999, Path(tmp)))
+
+    def test_desktop_entry_quoting(self):
+        self.assertEqual(cli._desktop_quote("/usr/bin/ngenuity-for-linux"), "/usr/bin/ngenuity-for-linux")
+        self.assertEqual(cli._desktop_quote("/home/u/My Apps/x"), '"/home/u/My Apps/x"')
+        self.assertEqual(cli._desktop_quote("/a/b$c"), '"/a/b\\\\$c"')
+        self.assertEqual(cli._desktop_quote("50%"), "50%%")
+
+
 class ImportAssetsTest(unittest.TestCase):
     def test_missing_installer_is_an_error(self):
-        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertLogs("ngenuity_for_linux", "ERROR"),
+            self.assertRaises(SystemExit) as stopped,
+        ):
             cli.main(["import-assets", "/nonexistent/HyperX_NGENUITY_Installer.exe"])
         self.assertEqual(stopped.exception.code, 1)
 

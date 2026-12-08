@@ -12,22 +12,22 @@ export function sessionToken(port) {
   return readFileSync(join(home, "config", "ngenuity-for-linux", "session-token"), "utf8").trim();
 }
 
+// A signed-in browser keeps the session token in the page's localStorage (per origin).
 export async function signIn(context, port = EN_PORT) {
-  await context.addCookies([
-    {
-      name: "ngl_session",
-      value: sessionToken(port),
-      url: `http://127.0.0.1:${port}`,
-      httpOnly: true,
-      sameSite: "Strict",
+  await context.addInitScript(
+    ([origin, token]) => {
+      if (location.origin === origin) localStorage.setItem("ngl-session", token);
     },
-  ]);
+    [`http://127.0.0.1:${port}`, sessionToken(port)],
+  );
 }
+
+export const authorization = (port = EN_PORT) => ({ Authorization: `Bearer ${sessionToken(port)}` });
 
 export async function setLanguage(request, language, port = EN_PORT) {
   const response = await request.post(`http://127.0.0.1:${port}/api/options`, {
     data: { language },
-    headers: { Cookie: `ngl_session=${sessionToken(port)}` },
+    headers: authorization(port),
   });
   expect(response.ok()).toBeTruthy();
 }

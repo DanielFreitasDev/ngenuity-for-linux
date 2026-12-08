@@ -201,8 +201,11 @@ function sanitize(text) {
   const root = doc.documentElement;
   if (root.nodeName !== "svg" || doc.querySelector("parsererror")) return null;
   const walk = (node) => {
-    for (const child of [...node.children]) {
-      if (!SAFE_TAGS.has(child.nodeName)) {
+    // Only elements and text survive: comments and processing instructions could turn into HTML
+    // when the SVG is inlined with innerHTML.
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === Node.TEXT_NODE) continue;
+      if (child.nodeType !== Node.ELEMENT_NODE || !SAFE_TAGS.has(child.nodeName)) {
         child.remove();
         continue;
       }

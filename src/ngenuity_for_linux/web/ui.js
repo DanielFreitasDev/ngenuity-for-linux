@@ -1248,11 +1248,12 @@ export function closeDialogs() {
   document.dispatchEvent(new Event("hx-close-dialogs"));
 }
 
-export function confirmDialog(title, message, { confirm = null, danger = false } = {}) {
+// A danger dialog has no primary button, so the focus starts on the safe choice (cancel).
+export function confirmDialog(title, message, { confirm = null, cancel = null, danger = false, icon = null } = {}) {
   return modal(title, h("p", { class: "dialog-text", text: message }), (close) => [
-    Button(t("common.cancel"), { icon: "cancel", onClick: () => close(false) }),
+    Button(cancel ?? t("common.cancel"), { icon: "cancel", onClick: () => close(false) }),
     Button(confirm ?? t("common.confirm"), {
-      icon: danger ? "delete" : "confirm",
+      icon: icon ?? (danger ? "delete" : "confirm"),
       kind: danger ? "danger" : "primary",
       onClick: () => close(true),
     }),
