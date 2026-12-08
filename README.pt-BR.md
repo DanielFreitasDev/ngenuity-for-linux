@@ -126,8 +126,8 @@ Ubuntu 24.04, Debian 12, Linux Mint 22, Pop!_OS 24.04 ou mais novos (o programa 
 abaixo: ele traz o próprio Python.
 
 ```bash
-wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity-for-linux_1.0.1-1_all.deb
-sudo apt install ./ngenuity-for-linux_1.0.1-1_all.deb
+wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity-for-linux_1.1.0-1_all.deb
+sudo apt install ./ngenuity-for-linux_1.1.0-1_all.deb
 ```
 
 </details>
@@ -136,8 +136,8 @@ sudo apt install ./ngenuity-for-linux_1.0.1-1_all.deb
 <summary><b>Fedora, Nobara, openSUSE Tumbleweed</b></summary>
 
 ```bash
-sudo dnf install https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity-for-linux-1.0.1-1.noarch.rpm                             # Fedora, Nobara
-sudo zypper install --allow-unsigned-rpm https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity-for-linux-1.0.1-1.noarch.rpm   # openSUSE
+sudo dnf install https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity-for-linux-1.1.0-1.noarch.rpm                             # Fedora, Nobara
+sudo zypper install --allow-unsigned-rpm https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity-for-linux-1.1.0-1.noarch.rpm   # openSUSE
 ```
 
 </details>
@@ -146,8 +146,8 @@ sudo zypper install --allow-unsigned-rpm https://github.com/DanielFreitasDev/nge
 <summary><b>Arch Linux, Manjaro, EndeavourOS, CachyOS</b></summary>
 
 ```bash
-wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity-for-linux-1.0.1-1-any.pkg.tar.zst
-sudo pacman -U ngenuity-for-linux-1.0.1-1-any.pkg.tar.zst
+wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity-for-linux-1.1.0-1-any.pkg.tar.zst
+sudo pacman -U ngenuity-for-linux-1.1.0-1-any.pkg.tar.zst
 ```
 
 </details>
@@ -156,9 +156,9 @@ sudo pacman -U ngenuity-for-linux-1.0.1-1-any.pkg.tar.zst
 <summary><b>Qualquer distribuição, com pipx ou uv</b></summary>
 
 ```bash
-pipx install https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity_for_linux-1.0.1-py3-none-any.whl
+pipx install https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity_for_linux-1.1.0-py3-none-any.whl
 # ou com o uv, que funciona também onde o Python do sistema é anterior ao 3.11 (ele baixa o Python 3.12):
-uv tool install --python 3.12 https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity_for_linux-1.0.1-py3-none-any.whl
+uv tool install --python 3.12 https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity_for_linux-1.1.0-py3-none-any.whl
 
 ngenuity-for-linux install-udev-rules      # uma vez: dá ao seu usuário acesso ao teclado (pede a sua senha)
 ngenuity-for-linux install-desktop-entry   # coloca o NGENUITY for Linux no menu de aplicativos
@@ -170,9 +170,9 @@ ngenuity-for-linux install-desktop-entry   # coloca o NGENUITY for Linux no menu
 <summary><b>Um arquivo só, sem instalar</b></summary>
 
 ```bash
-wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.0.1/ngenuity-for-linux-1.0.1.pyz
-python3 ngenuity-for-linux-1.0.1.pyz install-udev-rules   # uma vez
-python3 ngenuity-for-linux-1.0.1.pyz
+wget https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/download/v1.1.0/ngenuity-for-linux-1.1.0.pyz
+python3 ngenuity-for-linux-1.1.0.pyz install-udev-rules   # uma vez
+python3 ngenuity-for-linux-1.1.0.pyz
 ```
 
 </details>

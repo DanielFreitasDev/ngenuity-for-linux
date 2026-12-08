@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- Falling Blocks, an effect of NGENUITY for Linux made for this keyboard: pieces of four keys fall
+  down the main block and the numeric keypad at once, land where a placement heuristic would put
+  them, and full rows flash and clear; the navigation keys show the next piece and flash with
+  every cleared row. Each round ends with the stack sliding out, so a profile loops it seamlessly,
+  saved at one frame per step. The board follows the physical position of the keys on the four
+  layouts.
+
 ## [1.0.1] - 2026-12-08
 
 ### Fixed
@@ -39,6 +50,7 @@ First public release.
 - Packages for Debian/Ubuntu, Fedora/openSUSE and Arch Linux, a single-file `.pyz`, a wheel and a
   container image.
 
-[Unreleased]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/DanielFreitasDev/ngenuity-for-linux/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/DanielFreitasDev/ngenuity-for-linux/releases/tag/v1.0.0
