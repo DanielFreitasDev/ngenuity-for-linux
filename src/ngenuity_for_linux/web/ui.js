@@ -40,6 +40,10 @@ export function closePopover() {
   if (!openPopover) return;
   const { panel, anchor, onClose } = openPopover;
   openPopover = null;
+  // The panel fades out before it is removed. Meanwhile it is no longer part of the page for screen
+  // readers, the keyboard or the pointer, so a list opened right after never meets its predecessor.
+  panel.inert = true;
+  panel.setAttribute("aria-hidden", "true");
   panel.classList.remove("open");
   setTimeout(() => panel.remove(), 160);
   anchor?.setAttribute("aria-expanded", "false");
@@ -1182,7 +1186,7 @@ export function modal(title, body, actions) {
       dialog,
     );
     backdrop.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !document.querySelector(".popover")) {
+      if (e.key === "Escape" && !openPopover) {
         e.stopPropagation();
         close(null);
       }
@@ -1220,13 +1224,15 @@ export function windowDialog({ label, build, refreshOn = [] }) {
   };
   document.addEventListener("hx-close-dialogs", close);
   backdrop.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.querySelector(".popover") && !document.querySelector(".dialog")) {
+    if (e.key === "Escape" && !openPopover && !document.querySelector(".dialog")) {
       e.stopPropagation();
       close();
     }
     trapFocus(box, e);
   });
   const render = () => {
+    // A list or menu opened from the content being replaced would be left pointing at nothing.
+    if (openPopover && box.contains(openPopover.anchor)) closePopover();
     const keep =
       document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
     box.setAttribute("aria-label", nameOf());

@@ -40,3 +40,19 @@ test("a primary button keeps legible text under the pointer", async ({ page }) =
   await settled(page);
   expect(await scan(page)).toEqual([]);
 });
+
+test("a closed list leaves the accessibility tree at once", async ({ page }) => {
+  await open(page, "home");
+  await openSettings(page);
+  await page
+    .getByRole("dialog", { name: "Settings" })
+    .getByRole("button", { name: /^Theme:/ })
+    .click();
+  await page.getByRole("option", { name: "Light" }).click();
+  // The list still fades out for a moment, but nothing can find or reach it any more.
+  const reachable = await page.evaluate(
+    () => [...document.querySelectorAll('[role="listbox"]')].filter((list) => !list.closest("[inert]")).length,
+  );
+  expect(reachable).toBe(0);
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});

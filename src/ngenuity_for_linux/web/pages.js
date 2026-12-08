@@ -1,6 +1,7 @@
 // Home page, Video capture and the Settings and Presets windows.
 import {
   h,
+  fill,
   Button,
   IconButton,
   Select,
@@ -148,7 +149,22 @@ function lookInvite() {
 }
 
 // Settings › Visual assets: download the official installers and import the original look.
+// The block redraws itself on each progress event (four a second), so the rest of the window, the
+// keyboard focus and an open list stay where they are.
 function lookDownload() {
+  const holder = h("div", { tabindex: "-1" });
+  const update = () => {
+    if (!holder.isConnected) return document.removeEventListener("ngl-assets-changed", update);
+    const hadFocus = holder.contains(document.activeElement);
+    fill(holder, lookDownloadContent());
+    if (hadFocus) (holder.querySelector("button") || holder).focus();
+  };
+  document.addEventListener("ngl-assets-changed", update);
+  fill(holder, lookDownloadContent());
+  return holder;
+}
+
+function lookDownloadContent() {
   const job = ui.state.assets_job;
   if (originalLookInstalled() && job?.state !== "running") return null;
   const running = job?.state === "running";
@@ -338,7 +354,6 @@ async function quitProgram() {
 export function openSettings(applyTheme, section = null) {
   const win = windowDialog({
     label: () => t("settings.title"),
-    refreshOn: ["ngl-assets-changed"],
     build: ({ render }) => {
       const pref = document.documentElement.dataset.themePref || "dark";
       const assets = ui.state.assets || {};
