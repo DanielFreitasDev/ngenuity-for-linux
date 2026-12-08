@@ -369,17 +369,20 @@ class Service:
         self._publish_settings()
 
     def set_options(self, raw: dict) -> None:
+        # Everything is validated before anything changes: a bad value leaves the settings intact.
+        changes = {}
+        if "game_link_enabled" in raw:
+            changes["game_link_enabled"] = bool(raw["game_link_enabled"])
+        if "exit_slot" in raw:
+            slot = int(raw["exit_slot"])
+            self._check_slot(slot)
+            changes["exit_slot"] = slot
+        if "language" in raw:
+            if raw["language"] not in i18n.PREFERENCES:
+                raise ServiceError("errors.unknownLanguage", language=raw["language"])
+            changes["language"] = raw["language"]
         with self._state_lock:
-            if "game_link_enabled" in raw:
-                self.settings["game_link_enabled"] = bool(raw["game_link_enabled"])
-            if "exit_slot" in raw:
-                slot = int(raw["exit_slot"])
-                self._check_slot(slot)
-                self.settings["exit_slot"] = slot
-            if "language" in raw:
-                if raw["language"] not in i18n.PREFERENCES:
-                    raise ServiceError("errors.unknownLanguage", language=raw["language"])
-                self.settings["language"] = raw["language"]
+            self.settings.update(changes)
             self._save()
         self._publish_settings()
 
@@ -417,14 +420,17 @@ class Service:
             macros = model.used_macros(preset)
             brightness = self.settings["brightness"]
             with self._io:
+                device = self.device
+                if device is None:  # unplugged after the job started
+                    raise ServiceError("errors.keyboardDisconnected")
                 if macros:
-                    self.device.write_macros(slot, macros)
-                self.device.write_key_matrix(slot, model.key_matrix(preset, self.keys, macros))
-                self.device.write_lighting(slot, frames, trigger, progress=self._job_progress)
+                    device.write_macros(slot, macros)
+                device.write_key_matrix(slot, model.key_matrix(preset, self.keys, macros))
+                device.write_lighting(slot, frames, trigger, progress=self._job_progress)
                 settings = model.profile_settings(preset, slot, brightness)
-                self.device.write_profile("current", settings)
-                self.device.write_profile(slot, settings)
-                self.device.write_profile("app", model.profile_settings(preset, p.APP_PROFILE_ID, brightness))
+                device.write_profile("current", settings)
+                device.write_profile(slot, settings)
+                device.write_profile("app", model.profile_settings(preset, p.APP_PROFILE_ID, brightness))
             with self._state_lock:
                 self.settings["slots"][str(slot)] = {
                     "preset_id": preset["id"],
@@ -437,7 +443,7 @@ class Service:
                 self.job = {**self.job, "state": "done", "progress": 1.0, "frames": len(frames)}
             self._rebuild_engine()
             self._publish_settings()
-        except (TransportError, CommandRejected, ValueError) as exc:
+        except Exception as exc:  # the job must never stay "running": it would block live mode
             log.exception("failed to save profile %s", slot + 1)
             error = _as_error(exc)
             with self._state_lock:
@@ -490,32 +496,46 @@ class Service:
     def _live_loop(self) -> None:
         last_keep_alive = 0.0
         last_preview = 0.0
+        last_failure = None
         while not self._stop.is_set():
             started = self._now()
-            with self._engine_lock:
-                grid = self.engine.render(started * 1000)
-            if self.connected and self.mode == PC_MODE and not self._job_running():
-                frame = frame_from_grid(self.layout, grid)
-                try:
-                    with self._io:
-                        self.device.show_frame(frame)
-                        if started - last_keep_alive >= KEEP_ALIVE_S:
-                            self.device.keep_alive()
-                            last_keep_alive = started
-                except TransportError as exc:
-                    self._disconnect(exc)
-                except CommandRejected as exc:
-                    log.debug("frame rejected: %s", exc)
-            if started - last_preview >= 1 / PREVIEW_FPS:
-                last_preview = started
-                self.events.publish(
-                    "frame",
-                    {
-                        str(k["keyCode"]): "#{:02x}{:02x}{:02x}".format(*grid.get((k["column"], k["row"]), (0, 0, 0)))
-                        for k in self.keys
-                    },
-                )
+            try:
+                last_keep_alive, last_preview = self._live_step(started, last_keep_alive, last_preview)
+                last_failure = None
+            except Exception as exc:  # keep the live mode and the preview running whatever happens
+                if repr(exc) != last_failure:
+                    log.exception("live update failed")
+                last_failure = repr(exc)
             self._stop.wait(max(0.0, 1 / LIVE_FPS - (self._now() - started)))
+
+    def _live_step(self, started: float, last_keep_alive: float, last_preview: float) -> tuple[float, float]:
+        """One frame: render, send it to the keyboard in PC mode, and feed the on-screen preview."""
+        with self._engine_lock:
+            grid = self.engine.render(started * 1000)
+        if self.connected and self.mode == PC_MODE and not self._job_running():
+            frame = frame_from_grid(self.layout, grid)
+            try:
+                with self._io:
+                    device = self.device
+                    if device is not None:  # it may have been unplugged since `connected` was read
+                        device.show_frame(frame)
+                        if started - last_keep_alive >= KEEP_ALIVE_S:
+                            device.keep_alive()
+                            last_keep_alive = started
+            except TransportError as exc:
+                self._disconnect(exc)
+            except CommandRejected as exc:
+                log.debug("frame rejected: %s", exc)
+        if started - last_preview >= 1 / PREVIEW_FPS:
+            last_preview = started
+            self.events.publish(
+                "frame",
+                {
+                    str(k["keyCode"]): "#{:02x}{:02x}{:02x}".format(*grid.get((k["column"], k["row"]), (0, 0, 0)))
+                    for k in self.keys
+                },
+            )
+        return last_keep_alive, last_preview
 
     def _job_running(self) -> bool:
         job = self.job
@@ -650,8 +670,10 @@ class Service:
                 continue
             try:
                 self._check_game_links(running_programs())
-            except ServiceError as exc:
+            except LocalizedError as exc:
                 log.warning("Game Link: %s", exc)
+            except Exception:  # the loop must survive anything; it tries again on the next round
+                log.exception("Game Link check failed")
 
     def _check_game_links(self, running: set[str]) -> None:
         linked = next(
@@ -665,11 +687,11 @@ class Service:
             self.events.publish("toast", i18n.translate("toasts.gameLinkActivated", self.locale, name=linked["name"]))
         elif not linked and self._game_link_saved is not None:
             mode, pc_preset = self._game_link_saved
-            self._game_link_saved = None
             if mode == PC_MODE:
                 self.activate_pc(pc_preset)
             else:
                 self.activate_slot(int(mode))
+            self._game_link_saved = None  # only once restored: a failure is retried on the next round
             self.events.publish("toast", i18n.translate("toasts.gameLinkRestored", self.locale))
 
     def _publish_settings(self) -> None:

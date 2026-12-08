@@ -36,3 +36,39 @@ class DemoServiceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobustnessTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.service = Service(Storage(Path(self.tmp.name)), demo=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_saving_without_the_keyboard_ends_in_an_error(self):
+        # The keyboard can be unplugged between the request and the job: the job must not stay "running".
+        preset = self.service.state["presets"][0]
+        self.service.job = {"state": "running", "slot": 2, "preset": preset["name"], "progress": 0.0}
+        with self.assertLogs("ngenuity_for_linux", "ERROR"):
+            self.service._sync_job(2, preset)
+        self.assertEqual(self.service.job["state"], "error")
+        self.assertFalse(self.service._job_running())
+
+    def test_a_bad_option_changes_nothing(self):
+        self.assertTrue(self.service.settings["game_link_enabled"])
+        with self.assertRaises(ServiceError):
+            self.service.set_options({"game_link_enabled": False, "exit_slot": 9})
+        self.assertTrue(self.service.settings["game_link_enabled"])
+
+    def test_preset_and_effect_ids_get_a_safe_shape(self):
+        saved = self.service.save_preset({"id": "x/../y", "name": "P", "effects": [{"type": "solid", "id": "a b"}]})
+        self.assertRegex(saved["id"], r"^[0-9a-f]{32}$")
+        self.assertRegex(saved["effects"][0]["id"], r"^[0-9a-zA-Z_-]{1,64}$")
+        self.service.delete_preset(saved["id"])
+
+    def test_live_step_survives_a_device_that_disappears(self):
+        self.service.connected = True  # connected, but the device object is already gone
+        self.service.device = None
+        self.service.settings["mode"] = "pc"
+        self.service._live_step(10.0, 0.0, 0.0)  # must not raise

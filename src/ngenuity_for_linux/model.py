@@ -10,6 +10,7 @@ before being stored: this is the program's trust boundary.
 
 from __future__ import annotations
 
+import re
 import uuid
 
 from . import protocol as p
@@ -25,6 +26,8 @@ MAX_MACRO_EVENTS = 2000
 MAX_EFFECTS = 32
 
 GAME_MODE_FLAGS = ("disable_alt_tab", "disable_alt_f4", "disable_shift_tab", "disable_ctrl_esc")
+PRESET_ID = re.compile(r"[0-9a-f]{32}")  # the API routes only accept these ids
+EFFECT_ID = re.compile(r"[0-9a-zA-Z_-]{1,64}")
 
 
 class InvalidData(LocalizedError, ValueError):
@@ -33,6 +36,11 @@ class InvalidData(LocalizedError, ValueError):
 
 def new_id() -> str:
     return uuid.uuid4().hex
+
+
+def _id(value, pattern: re.Pattern) -> str:
+    """The given id if it has the expected shape, otherwise a new one."""
+    return value if isinstance(value, str) and pattern.fullmatch(value) else new_id()
 
 
 def _name(value, default: str) -> str:
@@ -115,7 +123,7 @@ def validate_macro(raw: dict) -> dict:
     if play_mode not in MACRO_PLAY_MODES:
         raise InvalidData("errors.unknownPlayMode", mode=play_mode)
     return {
-        "id": str(raw.get("id") or new_id()),
+        "id": str(raw.get("id") or new_id())[:64],
         "name": _name(raw.get("name"), "Macro"),
         "play_mode": play_mode,
         "use_standard_timing": bool(raw.get("use_standard_timing")),
@@ -137,6 +145,7 @@ def validate_effect(raw, normalize) -> dict:
         effect = normalize(raw)
     except (ValueError, KeyError, TypeError) as exc:
         raise InvalidData("errors.invalidEffectDetail", detail=str(exc)) from exc
+    effect["id"] = _id(effect["id"], EFFECT_ID)
     if effect["type"] == "playback":
         effect["frames"] = []  # the frames live in the capture file
         capture_id = raw.get("capture_id")
@@ -160,7 +169,7 @@ def validate_preset(raw: dict, normalize_effect) -> dict:
         if assignment["type"] != "default":
             assignments[str(code)] = assignment
     preset = {
-        "id": str(raw.get("id") or new_id()),
+        "id": _id(raw.get("id"), PRESET_ID),
         "name": _name(raw.get("name"), "Preset"),
         "effects": effects,
         "assignments": assignments,
