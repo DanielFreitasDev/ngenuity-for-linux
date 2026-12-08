@@ -19,7 +19,7 @@ export default [
     languageOptions: { sourceType: "script" },
   },
   {
-    files: ["e2e/**/*.js", "scripts/**/*.js", "site/**/*.js", "*.config.js"],
+    files: ["e2e/**/*.js", "scripts/**/*.{js,mjs}", "site/**/*.js", "*.config.js"],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: "module",

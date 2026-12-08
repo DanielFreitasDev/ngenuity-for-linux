@@ -87,6 +87,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B011"]
+"scripts/make_artwork.py" = ["E501"] # SVG templates read better on one line
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
