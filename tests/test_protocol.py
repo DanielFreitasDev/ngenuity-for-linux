@@ -114,6 +114,14 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(frame[1], (8, 8, 8))
         self.assertEqual(frame[12], (7, 7, 7))
 
+    def test_abnt2_backslash_uses_its_own_led(self):
+        # Found with a color-coded scan of all 144 slots on an ABNT2 keyboard (firmware 21.21):
+        # the key left of Z lights at slot 70. NGENUITY's table points at slot 6, an empty gap
+        # between Esc and F1, so the key stayed dark.
+        frame = frame_from_keys(106, {100: (5, 5, 5)})
+        self.assertEqual(frame[70], (5, 5, 5))
+        self.assertEqual(frame[6], (0, 0, 0))
+
 
 class DeviceSequenceTest(unittest.TestCase):
     def setUp(self):

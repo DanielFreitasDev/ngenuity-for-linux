@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On the ABNT2 (Brazilian) layout, the key left of Z (`\|`) never lit: its color went to an LED
+  slot with no key, between Esc and F1. It now uses its own LED.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
